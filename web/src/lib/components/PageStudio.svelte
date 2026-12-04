@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError, fmtBytes } from '$lib/api/client';
-	import type { Site, SiteBaseChoice, SiteDomain, SiteRelease, SitesInfo, WorkspaceRole } from '$lib/api/types';
+	import type { Analytics as AnalyticsData, DashboardWidget, PageLayout, Site, SiteBaseChoice, SiteDomain, SiteRelease, SitesInfo, WorkspaceRole } from '$lib/api/types';
 	import { session } from '$lib/session.svelte';
 	import { toast } from '$lib/ui/toast.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -9,6 +9,7 @@
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
 	import Files from '$lib/components/Files.svelte';
 	import Analytics from '$lib/components/Analytics.svelte';
+	import PageLayoutEditor from '$lib/components/PageLayoutEditor.svelte';
 
 	let {
 		botId,
@@ -44,8 +45,11 @@
 		page_accent: '#5865f2',
 		page_html: '',
 		page_css: '',
-		widgets_public: false
+		widgets_public: false,
+		page_layout: {} as PageLayout
 	});
+	let botWidgets = $state<DashboardWidget[]>([]);
+	let widgetsError = $state('');
 	const msg = (e: unknown) => (e instanceof ApiError ? e.message : 'The request failed.');
 	const suggestedSlug = $derived(
 		(botName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'bot') + '-page'
@@ -62,7 +66,8 @@
 			page_accent: d.site.page_accent,
 			page_html: d.site.page_html,
 			page_css: d.site.page_css,
-			widgets_public: d.site.widgets_public
+			widgets_public: d.site.widgets_public,
+			page_layout: structuredClone($state.snapshot(d.site.page_layout ?? {})) as PageLayout
 		};
 	}
 
@@ -75,6 +80,7 @@
 			d = await api<Detail>('GET', `/bots/${botId}/site`);
 			error = '';
 			sync();
+			loadWidgets();
 		} catch (e) {
 			if (!(e instanceof ApiError && e.status === 404)) error = msg(e);
 			else loadBases();
@@ -82,6 +88,22 @@
 			loading = false;
 		}
 	}
+	async function loadWidgets() {
+		try {
+			botWidgets = (await api<AnalyticsData>('GET', `/bots/${botId}/analytics`)).widgets ?? [];
+			widgetsError = '';
+		} catch (e) {
+			botWidgets = [];
+			widgetsError = e instanceof ApiError && e.status === 403 ? 'You need access to the bot’s analytics to arrange its widgets.' : 'The bot’s widgets could not be loaded.';
+		}
+	}
+	// Drop half-filled buttons so a draft row does not block saving.
+	function cleanLayout(l: PageLayout): PageLayout {
+		const out: PageLayout = { ...l };
+		out.links = (l.links ?? []).map((x) => ({ label: x.label.trim(), url: x.url.trim() })).filter((x) => x.label || (x.url && x.url !== 'https://'));
+		return out;
+	}
+
 	async function loadBases() {
 		try {
 			bases = (await api<SitesInfo>('GET', '/sites-info')).domains ?? [];
@@ -112,7 +134,7 @@
 		if (!d) return;
 		saving = true;
 		try {
-			d = await api<Detail>('PATCH', `/sites/${d.site.id}`, form);
+			d = await api<Detail>('PATCH', `/sites/${d.site.id}`, { ...form, page_layout: cleanLayout(form.page_layout) });
 			sync();
 			previewKey++;
 			toast('Public page updated', 'success');
@@ -208,11 +230,9 @@
 						<fieldset disabled={!canEdit} class="contents">
 						<label class="block"><span class="label">Headline</span><input class="field" maxlength="80" bind:value={form.page_title} placeholder={botName} /></label>
 						<label class="block"><span class="label">Introduction</span><textarea class="field min-h-24 resize-y" maxlength="500" bind:value={form.page_description}></textarea><span class="help">This is public. Keep private operations and support details out.</span></label>
-						<div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-							<label><span class="label">Visual theme</span><select class="field" bind:value={form.page_theme}><option value="midnight">Midnight</option><option value="daylight">Daylight</option><option value="system">Visitor’s system</option></select></label>
-							<label><span class="label">Accent</span><input class="field h-[2.6rem] p-1" type="color" bind:value={form.page_accent} /></label>
-						</div>
+						<label class="flex items-center gap-3"><input class="h-10 w-14 cursor-pointer rounded-control border border-rule bg-transparent p-1" type="color" bind:value={form.page_accent} /><span><span class="block font-medium">Accent colour</span><span class="font-mono text-small text-muted">{form.page_accent}</span></span></label>
 						<label class="rounded-tile border border-rule-soft bg-panel p-3"><span class="flex items-start gap-3"><input class="mt-0.5" type="checkbox" bind:checked={form.widgets_public} /><span><strong class="block font-medium">Publish bot widgets</strong><span class="text-small text-muted">Only declarative widgets are exposed. Raw stats, command usage, events, console output and configuration remain private.</span></span></span></label>
+						<PageLayoutEditor bind:layout={form.page_layout} bind:theme={form.page_theme} accent={form.page_accent} widgets={botWidgets} widgetsPublic={form.widgets_public} {widgetsError} />
 						<details class="rounded-tile border border-rule-soft bg-panel p-3">
 							<summary class="font-medium">Custom HTML section</summary>
 							<p class="mt-2 text-small text-muted">Rendered after the hero on the isolated Sites origin. Scripts are allowed there, never inside the panel.</p>

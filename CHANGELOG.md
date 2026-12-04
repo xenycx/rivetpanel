@@ -6,6 +6,44 @@ authoritative current version.
 
 ## Unreleased
 
+## 1.23.0 - 2026-12-04
+
+### Added
+
+- **Customize a bot's public page in Page studio.** Pick a theme (Midnight,
+  Daylight, Visitor's system, Aurora, Paper, Terminal, Ember), a typeface,
+  background, corner style, spacing and full or compact numbers. Add up to
+  four buttons and four live numbers to the hero, hide the "Powered by" line,
+  rename the widget section, show groups as tabs or one long page, reorder,
+  hide or choose the first group, and per widget: hide it, rename it, change
+  its width, draw charts as bars, line or area, or feature it. Hidden widgets
+  and groups are removed on the server, so their data is never sent to
+  visitors. Fonts are served from the page's own address.
+- **Public pages update live.** While a visitor has the page open it reads
+  the bot's widgets every 30 seconds and changed numbers roll to their new
+  value; each card shows when the bot last updated it. Pages can opt out
+  with "On reload".
+
+### Fixed
+
+- **Every widget kind now renders properly on public pages.** Line and area
+  charts were drawn as bars (a ping chart showed one solid block), donuts and
+  heatmaps were bars too, tables had no headers and stopped at 8 rows,
+  Markdown showed as raw text, large numbers were unformatted, and all-zero
+  charts showed flat stubs. They now have real line/area charts with hover
+  readings, ranked bars, donuts with legends, heatmaps, tables with headers
+  and up to 50 rows, gauges and formatted numbers, with clear empty states.
+- **Public pages open on Overview** (or the group you choose) instead of the
+  alphabetically first group.
+- **Page studio's live preview loads.** The panel's content security policy
+  blocked framing the separate Sites origin, so the preview was blank.
+
+### Changed
+
+- Database migration `0078` adds the page layout to sites. Existing pages
+  keep their theme, accent, custom HTML and CSS, and the `W` global, widget
+  classes and `data-widget` attributes custom code relies on.
+
 ## 1.22.0 - 2026-11-28
 
 ### Added

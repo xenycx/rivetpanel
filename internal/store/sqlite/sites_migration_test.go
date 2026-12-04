@@ -27,11 +27,11 @@ func TestSiteBaseDomainsMigrationKeepsSites(t *testing.T) {
 	all, _ := fs.Glob(migrations.FS, "*.sql")
 	for _, f := range all {
 		// Everything except 0035 and the later migrations that change sites
-		// (they assume 0035's table, and 0054 rebuilds it), and 0061, which
+		// (they assume 0035's table, and 0054 rebuilds it; 0078 adds a sites column), and 0061, which
 		// rebuilds bots with the columns those add: the seed below uses
 		// current bot columns. 0062 alters 0061's tables; 0063 and 0066 alter
 		// sites.
-		if !strings.HasPrefix(f, "0035_") && !strings.HasPrefix(f, "0037_") && !strings.HasPrefix(f, "0054_") && !strings.HasPrefix(f, "0061_") && !strings.HasPrefix(f, "0062_") && !strings.HasPrefix(f, "0063_") && !strings.HasPrefix(f, "0066_") {
+		if !strings.HasPrefix(f, "0035_") && !strings.HasPrefix(f, "0037_") && !strings.HasPrefix(f, "0054_") && !strings.HasPrefix(f, "0061_") && !strings.HasPrefix(f, "0062_") && !strings.HasPrefix(f, "0063_") && !strings.HasPrefix(f, "0066_") && !strings.HasPrefix(f, "0078_") {
 			b, _ := fs.ReadFile(migrations.FS, f)
 			before[f] = &fstest.MapFile{Data: b}
 		}

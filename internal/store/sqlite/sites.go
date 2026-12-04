@@ -10,7 +10,7 @@ import (
 
 const siteCols = `s.id, s.workspace_id, s.owner_id, s.name, s.slug, s.spa, s.clean_urls, s.current_release, s.disabled,
 	s.repo_full_name, s.repo_branch, s.repo_root, s.repo_token_user, s.created_at_ms, s.updated_at_ms,
-	s.bot_id, s.mode, s.page_title, s.page_description, s.page_theme, s.page_accent, s.page_html, s.page_css, s.widgets_public,
+	s.bot_id, s.mode, s.page_title, s.page_description, s.page_theme, s.page_accent, s.page_html, s.page_css, s.widgets_public, s.page_layout,
 	s.domain_id, COALESCE(bd.domain, ''), COALESCE(u.email, ''), COALESCE(w.name, ''),
 	(SELECT count(*) FROM site_domains d WHERE d.site_id = s.id),
 	COALESCE((SELECT d.domain FROM site_domains d WHERE d.site_id = s.id AND d.verified_at_ms IS NOT NULL ORDER BY d.created_at_ms, d.domain LIMIT 1), ''),
@@ -26,7 +26,7 @@ func scanSite(row interface{ Scan(...any) error }) (domain.Site, error) {
 	var spa, clean, disabled, widgetsPublic, autoBackup int
 	err := row.Scan(&s.ID, &s.WorkspaceID, &s.OwnerID, &s.Name, &s.Slug, &spa, &clean, &s.CurrentRelease, &disabled,
 		&s.RepoFullName, &s.RepoBranch, &s.RepoRoot, &s.RepoTokenUser, &s.CreatedAtMS, &s.UpdatedAtMS,
-		&s.BotID, &s.Mode, &s.PageTitle, &s.PageDescription, &s.PageTheme, &s.PageAccent, &s.PageHTML, &s.PageCSS, &widgetsPublic,
+		&s.BotID, &s.Mode, &s.PageTitle, &s.PageDescription, &s.PageTheme, &s.PageAccent, &s.PageHTML, &s.PageCSS, &widgetsPublic, &s.PageLayout,
 		&s.DomainID, &s.BaseDomain, &s.OwnerEmail, &s.WorkspaceName, &s.Domains, &s.PrimaryDomain, &s.ReleaseBytes, &s.LogoUpdatedMS,
 		&s.AppID, &s.Framework, &s.BuildOutputDir, &s.AppPort, &s.HealthPath, &s.MaxBodyBytes, &s.AppState, &autoBackup, &s.LogoVariant)
 	s.SPA, s.CleanURLs, s.Disabled, s.WidgetsPublic = spa == 1, clean == 1, disabled == 1, widgetsPublic == 1
@@ -94,11 +94,14 @@ func insertSite(ctx context.Context, db execer, s domain.Site) error {
 	if s.HealthPath == "" {
 		s.HealthPath = "/"
 	}
+	if s.PageLayout == "" {
+		s.PageLayout = "{}"
+	}
 	_, err := db.ExecContext(ctx, `INSERT INTO sites (id, workspace_id, owner_id, bot_id, name, slug, domain_id, spa, clean_urls, mode,
-		page_title, page_description, page_theme, page_accent, page_html, page_css, widgets_public, created_at_ms, updated_at_ms,
+		page_title, page_description, page_theme, page_accent, page_html, page_css, widgets_public, page_layout, created_at_ms, updated_at_ms,
 		app_id, framework, build_output_dir, app_port, health_path, max_body_bytes)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, 0),?,?)`, s.ID, s.WorkspaceID, s.OwnerID, s.BotID, s.Name, s.Slug, s.DomainID, boolInt(s.SPA), boolInt(s.CleanURLs), s.Mode,
-		s.PageTitle, s.PageDescription, s.PageTheme, s.PageAccent, s.PageHTML, s.PageCSS, boolInt(s.WidgetsPublic), s.CreatedAtMS, s.UpdatedAtMS,
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, 0),?,?)`, s.ID, s.WorkspaceID, s.OwnerID, s.BotID, s.Name, s.Slug, s.DomainID, boolInt(s.SPA), boolInt(s.CleanURLs), s.Mode,
+		s.PageTitle, s.PageDescription, s.PageTheme, s.PageAccent, s.PageHTML, s.PageCSS, boolInt(s.WidgetsPublic), defaultStr(s.PageLayout, "{}"), s.CreatedAtMS, s.UpdatedAtMS,
 		s.AppID, s.Framework, s.BuildOutputDir, s.AppPort, s.HealthPath, s.MaxBodyBytes)
 	return mapErr(err)
 }
@@ -145,10 +148,10 @@ func (db *DB) CountOwnedSites(ctx context.Context, userID string) (int, error) {
 func (db *DB) UpdateSite(ctx context.Context, s domain.Site) error {
 	res, err := db.ExecContext(ctx, `UPDATE sites SET name = ?, slug = ?, domain_id = ?, spa = ?, clean_urls = ?, repo_full_name = ?, repo_branch = ?, repo_root = ?,
 		repo_token_user = ?, workspace_id = ?, mode = ?, page_title = ?, page_description = ?, page_theme = ?, page_accent = ?,
-		page_html = ?, page_css = ?, widgets_public = ?, updated_at_ms = ?,
+		page_html = ?, page_css = ?, widgets_public = ?, page_layout = ?, updated_at_ms = ?,
 		app_id = ?, framework = ?, build_output_dir = ?, app_port = NULLIF(?, 0), health_path = ?, max_body_bytes = ? WHERE id = ?`,
 		s.Name, s.Slug, s.DomainID, boolInt(s.SPA), boolInt(s.CleanURLs), s.RepoFullName, s.RepoBranch, s.RepoRoot, s.RepoTokenUser, s.WorkspaceID,
-		s.Mode, s.PageTitle, s.PageDescription, s.PageTheme, s.PageAccent, s.PageHTML, s.PageCSS, boolInt(s.WidgetsPublic), s.UpdatedAtMS,
+		s.Mode, s.PageTitle, s.PageDescription, s.PageTheme, s.PageAccent, s.PageHTML, s.PageCSS, boolInt(s.WidgetsPublic), defaultStr(s.PageLayout, "{}"), s.UpdatedAtMS,
 		s.AppID, s.Framework, s.BuildOutputDir, s.AppPort, defaultStr(s.HealthPath, "/"), s.MaxBodyBytes, s.ID)
 	if err != nil {
 		return mapErr(err)
@@ -557,13 +560,19 @@ func (db *DB) CountDomainsUnder(ctx context.Context, name string, verifiedOnly b
 func (db *DB) PublicSitePage(ctx context.Context, siteID string) (domain.PublicSitePage, error) {
 	var p domain.PublicSitePage
 	var widgets int
+	var layout string
 	err := db.QueryRowContext(ctx, `SELECT s.id, COALESCE(s.bot_id,''), COALESCE(b.name,''), COALESCE(b.discord_username,''),
-		COALESCE(b.discord_avatar_url,''), s.page_title, s.page_description, s.page_theme, s.page_accent, s.page_html, s.page_css, s.widgets_public
+		COALESCE(b.discord_avatar_url,''), s.page_title, s.page_description, s.page_theme, s.page_accent, s.page_html, s.page_css, s.widgets_public, s.page_layout
 		FROM sites s LEFT JOIN bots b ON b.id = s.bot_id WHERE s.id = ? AND s.mode = 'page'`, siteID).
 		Scan(&p.SiteID, &p.BotID, &p.BotName, &p.DiscordUsername, &p.DiscordAvatarURL, &p.Title, &p.Description,
-			&p.Theme, &p.Accent, &p.HTML, &p.CSS, &widgets)
+			&p.Theme, &p.Accent, &p.HTML, &p.CSS, &widgets, &layout)
 	if err != nil {
 		return p, mapErr(err)
+	}
+	// A layout this build cannot read falls back to the defaults rather than
+	// taking the page down.
+	if l, lerr := domain.ParsePageLayout([]byte(layout)); lerr == nil {
+		p.Layout = l
 	}
 	p.WidgetsPublic = widgets == 1
 	if p.WidgetsPublic && p.BotID != "" {

@@ -609,6 +609,29 @@ export type SiteBackupHealth = {
 	count: number;
 	total_bytes: number;
 };
+export type PagePalette = '' | 'aurora' | 'paper' | 'terminal' | 'ember';
+export type WidgetOverride = { hidden?: boolean; title?: string; span?: 0 | 1 | 2 | 3; style?: '' | 'bars' | 'line' | 'area'; featured?: boolean };
+export type PageLayout = {
+	palette?: PagePalette;
+	font?: '' | 'sans' | 'grotesk' | 'serif' | 'mono' | 'rounded';
+	background?: '' | 'glow' | 'grid' | 'dots' | 'plain';
+	radius?: '' | 'soft' | 'sharp' | 'round';
+	density?: '' | 'comfortable' | 'compact';
+	numbers?: '' | 'full' | 'compact';
+	hero?: '' | 'large' | 'compact';
+	hero_widgets?: string[];
+	links?: { label: string; url: string }[];
+	hide_branding?: boolean;
+	/** true turns off the 30-second live refresh. */
+	static?: boolean;
+	section_title?: string;
+	section_subtitle?: string;
+	groups?: '' | 'tabs' | 'stacked';
+	group_order?: string[];
+	hidden_groups?: string[];
+	default_group?: string;
+	widgets?: Record<string, WidgetOverride>;
+};
 export type Site = {
 	/** Scheduled backups of a files site (an app site uses its app's switch). */
 	auto_backup: boolean;
@@ -633,6 +656,8 @@ export type Site = {
 	page_html: string;
 	page_css: string;
 	widgets_public: boolean;
+	/** Generated page layout; {} renders the defaults. */
+	page_layout: PageLayout;
 	current_release: string | null;
 	release_bytes: number;
 	disabled: boolean;

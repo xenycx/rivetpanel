@@ -266,6 +266,40 @@ func TestBotSitePageAndEditableDraft(t *testing.T) {
 	if rec := r.get("beacon-page.sites.test", "/private"); rec.Code != 404 {
 		t.Fatalf("generated page unknown path = %d", rec.Code)
 	}
+	// The page layout round-trips, renders, and rejects invalid documents.
+	layout := map[string]any{"page_layout": map[string]any{"palette": "aurora", "font": "serif", "groups": "stacked",
+		"links": []map[string]string{{"label": "Invite", "url": "https://discord.com/oauth2/authorize?client_id=1"}},
+		"widgets": map[string]any{"gateway": map[string]any{"hidden": true}}}}
+	var saved struct {
+		Site struct {
+			PageLayout map[string]any `json:"page_layout"`
+		}
+	}
+	json.Unmarshal(c.mustStatus(200, "PATCH", "/api/v1/sites/"+detail.Site.ID, layout), &saved)
+	if saved.Site.PageLayout["palette"] != "aurora" || saved.Site.PageLayout["groups"] != "stacked" {
+		t.Fatalf("saved layout = %+v", saved.Site.PageLayout)
+	}
+	rec = r.get("beacon-page.sites.test", "/")
+	if body := rec.Body.String(); !strings.Contains(body, `data-palette="aurora"`) || !strings.Contains(body, `data-font="serif"`) ||
+		!strings.Contains(body, `>Invite</a>`) || !strings.Contains(body, "<h2>Join us</h2>") {
+		t.Fatalf("layout not rendered: %s", body)
+	}
+	for name, bad := range map[string]any{
+		"unknown field": map[string]any{"glitter": true},
+		"bad palette":   map[string]any{"palette": "neon"},
+		"script link":   map[string]any{"links": []map[string]string{{"label": "x", "url": "javascript:alert(1)"}}},
+		"wide widget":   map[string]any{"widgets": map[string]any{"gateway": map[string]any{"span": 4}}},
+	} {
+		if resp, body := c.raw("PATCH", "/api/v1/sites/"+detail.Site.ID, mustJSON(t, map[string]any{"page_layout": bad}), "application/json"); resp.StatusCode != 400 {
+			t.Fatalf("%s: %d %s", name, resp.StatusCode, body)
+		}
+	}
+	if rec := r.get("beacon-page.sites.test", "/_rivet/widgets.json"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"widgets":`) {
+		t.Fatalf("widget feed: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := r.get("beacon-page.sites.test", "/_rivet/fonts/fraunces.woff2"); rec.Code != 200 || rec.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("page font: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
 
 	// Site files are a private draft until explicitly published and selected.
 	var list struct{ Entries []entryDTO }
@@ -932,4 +966,13 @@ func TestContainerWebAddress(t *testing.T) {
 	}
 	// Others cannot add one.
 	r.e.user("stranger@x.io", domain.RoleUser).mustStatus(404, "POST", base, map[string]any{"slug": "x-maps", "port": 8080})
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

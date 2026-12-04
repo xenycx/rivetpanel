@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -14,31 +15,32 @@ import (
 )
 
 type siteDTO struct {
-	ID              string  `json:"id"`
-	WorkspaceID     string  `json:"workspace_id"`
-	WorkspaceName   string  `json:"workspace_name"`
-	OwnerID         string  `json:"owner_id"`
-	OwnerEmail      string  `json:"owner_email"`
-	BotID           *string `json:"bot_id"`
-	Name            string  `json:"name"`
-	Slug            string  `json:"slug"`
-	DomainID        *string `json:"domain_id"`
-	BaseDomain      string  `json:"base_domain"`
-	URL             string  `json:"url"`
-	SPA             bool    `json:"spa"`
-	CleanURLs       bool    `json:"clean_urls"`
-	Mode            string  `json:"mode"`
-	PageTitle       string  `json:"page_title"`
-	PageDescription string  `json:"page_description"`
-	PageTheme       string  `json:"page_theme"`
-	PageAccent      string  `json:"page_accent"`
-	PageHTML        string  `json:"page_html"`
-	PageCSS         string  `json:"page_css"`
-	WidgetsPublic   bool    `json:"widgets_public"`
-	CurrentRelease  *string `json:"current_release"`
-	ReleaseBytes    int64   `json:"release_bytes"`
-	Disabled        bool    `json:"disabled"`
-	Domains         int     `json:"domains"`
+	ID              string          `json:"id"`
+	WorkspaceID     string          `json:"workspace_id"`
+	WorkspaceName   string          `json:"workspace_name"`
+	OwnerID         string          `json:"owner_id"`
+	OwnerEmail      string          `json:"owner_email"`
+	BotID           *string         `json:"bot_id"`
+	Name            string          `json:"name"`
+	Slug            string          `json:"slug"`
+	DomainID        *string         `json:"domain_id"`
+	BaseDomain      string          `json:"base_domain"`
+	URL             string          `json:"url"`
+	SPA             bool            `json:"spa"`
+	CleanURLs       bool            `json:"clean_urls"`
+	Mode            string          `json:"mode"`
+	PageTitle       string          `json:"page_title"`
+	PageDescription string          `json:"page_description"`
+	PageTheme       string          `json:"page_theme"`
+	PageAccent      string          `json:"page_accent"`
+	PageHTML        string          `json:"page_html"`
+	PageCSS         string          `json:"page_css"`
+	WidgetsPublic   bool            `json:"widgets_public"`
+	PageLayout      json.RawMessage `json:"page_layout"`
+	CurrentRelease  *string         `json:"current_release"`
+	ReleaseBytes    int64           `json:"release_bytes"`
+	Disabled        bool            `json:"disabled"`
+	Domains         int             `json:"domains"`
 	// PrimaryURL is the first verified custom domain's address, else the
 	// default address: the one to show and link in lists.
 	PrimaryURL   string  `json:"primary_url"`
@@ -75,7 +77,7 @@ func (s *panel) toSite(st domain.Site) siteDTO {
 	return siteDTO{PrimaryURL: primary, ID: st.ID, WorkspaceID: st.WorkspaceID, WorkspaceName: st.WorkspaceName, OwnerID: st.OwnerID, OwnerEmail: st.OwnerEmail,
 		BotID: st.BotID, Name: st.Name, Slug: st.Slug, DomainID: st.DomainID, BaseDomain: st.BaseDomain, URL: s.sites.URLOf(st), SPA: st.SPA, CleanURLs: st.CleanURLs,
 		Mode: st.Mode, PageTitle: st.PageTitle, PageDescription: st.PageDescription, PageTheme: st.PageTheme, PageAccent: st.PageAccent,
-		PageHTML: st.PageHTML, PageCSS: st.PageCSS, WidgetsPublic: st.WidgetsPublic, CurrentRelease: st.CurrentRelease,
+		PageHTML: st.PageHTML, PageCSS: st.PageCSS, WidgetsPublic: st.WidgetsPublic, PageLayout: json.RawMessage(defaultJSON(st.PageLayout)), CurrentRelease: st.CurrentRelease,
 		ReleaseBytes: st.ReleaseBytes, Disabled: st.Disabled, Domains: st.Domains, RepoFullName: st.RepoFullName, RepoBranch: st.RepoBranch,
 		RepoRoot: st.RepoRoot, CreatedAtMS: st.CreatedAtMS, UpdatedAtMS: st.UpdatedAtMS, CustomLogo: st.LogoUpdatedMS > 0, LogoVariant: st.LogoVariant,
 		IconURL: fmt.Sprintf("/api/v1/sites/%s/icon?v=%d-%s", st.ID, st.LogoUpdatedMS, strOr(st.CurrentRelease)),
@@ -385,20 +387,21 @@ func (s *panel) siteDetailJSON(c fiber.Ctx, d service.SiteDetail) fiber.Map {
 
 func (s *panel) patchSite(c fiber.Ctx) error {
 	var in struct {
-		Name            *string `json:"name"`
-		Slug            *string `json:"slug"`
-		DomainID        *string `json:"domain_id"`
-		SPA             *bool   `json:"spa"`
-		CleanURLs       *bool   `json:"clean_urls"`
-		WorkspaceID     *string `json:"workspace_id"`
-		Mode            *string `json:"mode"`
-		PageTitle       *string `json:"page_title"`
-		PageDescription *string `json:"page_description"`
-		PageTheme       *string `json:"page_theme"`
-		PageAccent      *string `json:"page_accent"`
-		PageHTML        *string `json:"page_html"`
-		PageCSS         *string `json:"page_css"`
-		WidgetsPublic   *bool   `json:"widgets_public"`
+		Name            *string          `json:"name"`
+		Slug            *string          `json:"slug"`
+		DomainID        *string          `json:"domain_id"`
+		SPA             *bool            `json:"spa"`
+		CleanURLs       *bool            `json:"clean_urls"`
+		WorkspaceID     *string          `json:"workspace_id"`
+		Mode            *string          `json:"mode"`
+		PageTitle       *string          `json:"page_title"`
+		PageDescription *string          `json:"page_description"`
+		PageTheme       *string          `json:"page_theme"`
+		PageAccent      *string          `json:"page_accent"`
+		PageHTML        *string          `json:"page_html"`
+		PageCSS         *string          `json:"page_css"`
+		WidgetsPublic   *bool            `json:"widgets_public"`
+		PageLayout      *json.RawMessage `json:"page_layout"`
 		Repo            *struct {
 			FullName string `json:"full_name"`
 			Branch   string `json:"branch"`
@@ -415,7 +418,7 @@ func (s *panel) patchSite(c fiber.Ctx) error {
 	}
 	up := service.UpdateSiteInput{Name: in.Name, Slug: in.Slug, DomainID: in.DomainID, SPA: in.SPA, CleanURLs: in.CleanURLs, WorkspaceID: in.WorkspaceID,
 		Mode: in.Mode, PageTitle: in.PageTitle, PageDescription: in.PageDescription, PageTheme: in.PageTheme,
-		PageAccent: in.PageAccent, PageHTML: in.PageHTML, PageCSS: in.PageCSS, WidgetsPublic: in.WidgetsPublic,
+		PageAccent: in.PageAccent, PageHTML: in.PageHTML, PageCSS: in.PageCSS, WidgetsPublic: in.WidgetsPublic, PageLayout: in.PageLayout,
 		OutputDir: in.BuildOutputDir, AppPort: in.AppPort, HealthPath: in.HealthPath, MaxBodyBytes: in.MaxBodyBytes}
 	if in.Repo != nil {
 		up.Repo = &service.RepoInput{FullName: in.Repo.FullName, Branch: in.Repo.Branch, RootDir: in.Repo.RootDir, Clear: in.Repo.Clear}
@@ -723,4 +726,12 @@ func (s *panel) siteForApp(c fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"site_id": st.ID})
+}
+
+// defaultJSON returns a stored JSON document, or {} when it is empty.
+func defaultJSON(s string) string {
+	if s == "" {
+		return "{}"
+	}
+	return s
 }

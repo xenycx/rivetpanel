@@ -49,14 +49,33 @@ generated-page settings or the file releases, and the domains and public
 address stay the same.
 
 - **Generated page** publishes from structured settings when you press
-  **Save and publish**: headline, introduction, theme (Midnight, Daylight or
-  the visitor's system), accent color, a custom HTML section, custom CSS, and
-  optional bot widgets. An isolated live preview shows the result.
+  **Save and publish**: headline, introduction, look and feel, accent color,
+  hero buttons, the widget layout, a custom HTML section and custom CSS. An
+  isolated live preview shows the result.
 - **Custom files** serves an immutable release of HTML, CSS, JavaScript,
   images and other static assets. **Site files** is a private working draft
   with the same explorer and conflict-aware editor as bot files. Saving never
   changes the live site; **Publish draft** snapshots and activates it. See
   [Publishing](03-publishing.md).
+
+### Page studio settings
+
+| Setting | Choices |
+|---|---|
+| Theme | Midnight, Daylight, Visitor's system, Aurora, Paper, Terminal, Ember |
+| Typeface | Inter, Space Grotesk, Fraunces, Nunito, JetBrains Mono, served from the page's own address (no third-party font host) |
+| Background | Glow, Grid, Dots, Plain |
+| Corners and spacing | Sharp, Soft or Round corners; Comfortable or Compact spacing |
+| Large numbers | In full (`11,388,400`) or compact (`11.4M`) |
+| Hero | Large or Compact; up to 4 buttons (the first uses the accent color); up to 4 metric or status widgets shown as live numbers under the headline; optionally no "Powered by RivetPanel" footer |
+| Widget section | Its title and subtitle; groups as tabs or as one long page; live refresh every 30 seconds or only on reload |
+| Groups | Order, which group opens first, and which groups are hidden |
+| Each widget | Shown or hidden, a new title, width (1, 2 or 3 columns), charts drawn as bars, line or area, and **Featured** (moved to the top of its group at full width) |
+
+Pages saved before these settings existed keep their theme, accent, HTML and
+CSS, and use the defaults for the rest. Settings are stored per site and
+checked by the panel: unknown values, links that are not `http(s)` and titles
+containing markup are refused [enforced: panel].
 
 ### Bot widgets on the page
 
@@ -69,8 +88,20 @@ names or counts, events, console output, logs, environment variables or
 secrets, the owner's email or identity, workspace membership, or deployment
 details [enforced: panel]. See [Widgets](../05-observe/01-widgets.md).
 
+A widget or group hidden in Page studio is removed before the page and its
+live feed are built, so its data never reaches visitors [enforced: panel].
+
+Every widget kind has its own renderer: line and area charts with readings on
+hover, bar charts and rankings, donuts with a legend, hourly heatmaps, tables
+with headers, gauges, and Markdown. Each card shows when the bot last updated
+it. While a visitor has the page open, it reads `/_rivet/widgets.json` every
+30 seconds and changed numbers roll to their new value in place; it stops
+while the tab is hidden.
+
 Custom CSS can target one widget with `[data-widget="latency"]`, or every
-renderer of a kind with `.kind-metric`. The page exposes `--accent`.
+renderer of a kind with `.kind-metric`. The page exposes `--accent`, `--bg`,
+`--fg`, `--r` (corner radius) and `--pad`. Scripts in the custom HTML section
+can read the widgets from the global `W`.
 
 ### Custom code runs only on the sites origin
 

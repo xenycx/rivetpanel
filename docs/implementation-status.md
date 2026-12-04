@@ -334,6 +334,20 @@ items state exactly what remains.
   staged extraction of zip/mrpack/tar.gz/tgz/tar already in the workspace with
   entry, size and compression-ratio limits (application level, descriptor-
   relative writes inside the workspace).
+- [x] Generated bot page customization (1.23.0; migration `0078`): theme
+  presets, self-hosted typefaces, background, corners, spacing, number
+  format, hero buttons and live hero numbers, widget section title, tabs or
+  stacked groups, group order/visibility/default, and per-widget hide, title,
+  width, chart style and featured. The layout is a size-capped JSON document
+  validated by the service (unknown fields, non-`http(s)` links and markup in
+  titles are refused). Hidden widgets and groups are removed server-side
+  before the page and the `/_rivet/widgets.json` live feed are built, so their
+  payloads never reach visitors. Enforcement: application level. Every widget
+  kind now has a dedicated renderer (line/area, bars and rankings, donut,
+  heatmap, table with headers, gauge, Markdown) and the page refreshes from
+  the feed every 30 s while visible. The panel CSP's `frame-src` now admits
+  `https:` (and `http` on localhost) so Page studio's preview of the separate
+  Sites origin loads.
 - [~] Remote-node completeness: manual, scheduled and pre-restore backups now
   stream through the authenticated agent connection into panel storage. Remote
   restore uses the same staged archive validation and keeps the old workspace
@@ -1452,6 +1466,7 @@ Migrations added since 0.2.0 (the schema-version assertion in
 | `0075_move_operations.sql` | Rebuilds `operations` with identical columns (as `0025` did) so `kind` may be `move`; rows, indexes and the active-status partial index are recreated. Nothing references the table. Covered by `TestMigrateIdempotentAndSchema` (76 versions) and `TestMoveBotBetweenNodes` |
 | `0076_metrics_attribution.sql` | Additive: `container_samples` (per-app 15 s samples, pruned after 48 h), `process_snapshots` (busiest processes with source, pruned after 7 d) and `load_spikes` (pruned after 30 d), each with a node/time index; JSON columns are size-capped and checked. Covered by `TestMigrateIdempotentAndSchema` (77 versions, 70 tables) and the `internal/store/sqlite` metrics tests |
 | `0077_node_usage_load_io.sql` | Additive: `node_usage.load_sum`, `disk_read_sum`, `disk_write_sum` (sums divided by `samples`) and `swap_max`, all `NOT NULL DEFAULT 0` with non-negative checks; hourly rows whose raw samples still exist are backfilled from `node_telemetry`, daily rows from the hourly ones. Covered by `TestMigrateIdempotentAndSchema` (78 versions) and `TestNodeRollupsKeepLoadDiskIOAndSwap` |
+| `0078_site_page_layout.sql` | Additive: `sites.page_layout` (`TEXT NOT NULL DEFAULT '{}'`, checked `json_valid` and at most 32768 bytes), the generated page's layout; existing pages get `{}`, which renders the defaults. Covered by `TestMigrateIdempotentAndSchema` (79 versions), `TestSiteBaseDomainsMigrationKeepsSites`, `TestBotSitePageAndEditableDraft` and the `internal/sitehost` public page tests |
 | `0054_web_apps.sql` | Rebuilds `bots` (kind gains `web`, runtime gains `php`, new `release_command`) and `sites` (mode gains `app`; `app_id`, `framework`, `build_output_dir`, `app_port`, `health_path`, `max_body_bytes`) with explicit column lists and foreign keys off (checked with `PRAGMA foreign_key_check`; all indexes recreated); additive `site_releases.source_ref` and `bot_health_probes.target` (`host`/`app`). Covered by `apps_migration_test.go` |
 | `0030_ai_global_chat.sql` | Rebuilds `ai_conversations` so a chat may have no target; `ai_runs.bot_id`/`site_id`, `ai_messages.context_json` (the conversation subtree is stashed and restored, rows preserved) |
 

@@ -2,6 +2,9 @@
 	// 16px stroke icons drawn on a 16 grid. Only the glyphs the panel uses.
 	const paths = {
 		plus: 'M8 3v10M3 8h10',
+		'chevron-right': 'M6 3.5 10.5 8 6 12.5',
+		'arrow-up': 'M8 13V3M4 7l4-4 4 4',
+		'arrow-down': 'M8 3v10M4 9l4 4 4-4',
 		gamepad: 'M4.5 4.5h7a3.5 3.5 0 0 1 3.4 4.3l-.6 2.6a1.8 1.8 0 0 1-3.1.8L10 10.5H6l-1.2 1.7a1.8 1.8 0 0 1-3.1-.8l-.6-2.6A3.5 3.5 0 0 1 4.5 4.5zM5 6.6v2.3M3.85 7.75h2.3M10.6 7.2h.01M11.9 8.5h.01',
 		cube: 'M8 1.5 14 4.8v6.4L8 14.5 2 11.2V4.8zM2 4.8 8 8l6-3.2M8 8v6.5',
 		book: 'M2.5 3h4a2 2 0 0 1 1.5.7A2 2 0 0 1 9.5 3h4v10h-4a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 6.5 13h-4zM8 3.7v10.8',

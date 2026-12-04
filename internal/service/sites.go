@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -898,6 +899,7 @@ type UpdateSiteInput struct {
 	PageHTML        *string
 	PageCSS         *string
 	WidgetsPublic   *bool
+	PageLayout      *json.RawMessage
 	// Built and app sites.
 	OutputDir    *string
 	AppPort      *int
@@ -1068,6 +1070,13 @@ func (s *SiteService) Update(ctx context.Context, actor domain.User, id string, 
 	}
 	if in.WidgetsPublic != nil {
 		st.WidgetsPublic = *in.WidgetsPublic
+	}
+	if in.PageLayout != nil {
+		l, err := domain.ParsePageLayout(*in.PageLayout)
+		if err != nil {
+			return domain.Site{}, err
+		}
+		st.PageLayout = l.JSON()
 	}
 	if in.WorkspaceID != nil && *in.WorkspaceID != st.WorkspaceID {
 		if domain.WorkspaceRoleRank(role) < domain.WorkspaceRoleRank(domain.WorkspaceAdmin) {

@@ -68,7 +68,8 @@ on the smallest VPS you have.
   network, with connection variables filled in.
 - A visual **package manager** (npm, pip, Cargo, Go modules), a web file editor,
   zip upload and **SFTP**.
-- **Bot Sites**: give a bot a public page, generated or hand-written.
+- **Bot Sites**: give a bot a public page, generated or hand-written, with
+  live-updating charts, themes and a per-widget layout editor.
 
 ### 🎮 Game servers <sub>preview</sub>
 - **Minecraft**: Paper, Purpur, Vanilla, Fabric, Forge, NeoForge, Folia and

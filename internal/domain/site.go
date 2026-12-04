@@ -21,6 +21,7 @@ type Site struct {
 	PageHTML        string // trusted author HTML, served only on the sites origin
 	PageCSS         string // scoped by origin, never injected into the panel
 	WidgetsPublic   bool   // explicit opt-in: declarative bot widgets are public
+	PageLayout      string // JSON PageLayout ("{}" = defaults)
 	CurrentRelease  *string
 	Disabled        bool // suspended by an administrator
 	RepoFullName    *string
@@ -187,6 +188,7 @@ type PublicSitePage struct {
 	SiteID, BotID, BotName, DiscordUsername, DiscordAvatarURL string
 	Title, Description, Theme, Accent, HTML, CSS              string
 	WidgetsPublic                                             bool
+	Layout                                                    PageLayout
 	Widgets                                                   []BotWidget
 }
 

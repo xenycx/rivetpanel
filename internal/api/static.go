@@ -22,10 +22,14 @@ import (
 // scripts it contains, computed from the embedded file on first use.
 // style-src keeps 'unsafe-inline': Svelte sets style attributes and its
 // transitions insert <style> rules at runtime, which hashes cannot cover.
+// frame-src admits https pages (and http on localhost for development) so
+// Page studio can preview a bot's public page, which lives on the separate
+// Sites origin under base and custom domains that change at run time. The
+// panel only frames pages it links to itself; scripts stay locked to 'self'.
 const (
 	cspHead = "default-src 'self'; script-src 'self'"
 	cspTail = "; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		"img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' https: http://localhost:* http://*.localhost:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 )
 
 var inlineScriptRe = regexp.MustCompile(`(?is)<script(\s[^>]*)?>(.*?)</script>`)
