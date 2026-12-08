@@ -6,6 +6,27 @@ authoritative current version.
 
 ## Unreleased
 
+## 1.25.0 - 2026-12-09
+
+### Added
+
+- **Mailbox** (Administration → Mailbox): read the email sent to the panel's
+  addresses, such as `support@`, and reply or write from them. Mail arrives
+  through a Mailgun route that forwards each message to the panel; replies go
+  out through the panel's Mailgun account and stay threaded with the
+  customer's messages. Inbox, Sent, Archive and Spam folders, search, unread
+  counts, attachments (kept up to 10 MB each) and in-panel or email
+  notifications for new mail. New permission **Mailbox** (`mailbox.use`);
+  addresses, sender name, signature and the Mailgun signing key are set by
+  panel settings managers. Migration `0080` adds the message tables.
+
+### Security
+
+- Forwarded mail must carry a valid Mailgun signature no older than 15
+  minutes, and each signature is accepted once. Received HTML is shown only
+  in a sandbox without scripts or remote images, and attachments are always
+  downloaded, never displayed.
+
 ## 1.24.0 - 2026-12-09
 
 ### Added

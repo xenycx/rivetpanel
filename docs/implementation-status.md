@@ -382,6 +382,18 @@ items state exactly what remains.
   Off until published; unpublished pages answer 404. Rendered with the
   panel's safe Markdown subset, so stored HTML is shown as text (application
   level). The drafts are templates, not legal review.
+- [x] Mailbox (1.25.0; migration `0080`; permission `mailbox.use`):
+  inbound mail through a Mailgun route `forward()` to
+  `POST /api/v1/mailbox/inbound`, accepted only with a valid HMAC signature
+  under the sealed webhook signing key, within 15 minutes, once per token
+  (in-memory replay cache, lost on restart; the timestamp window still
+  applies) and for a configured mailbox address (application level).
+  Retries are de-duplicated by Message-Id. Replies and new messages go out
+  through the panel's Mailgun client with In-Reply-To/References, sharing the
+  panel email rate limits. Received HTML is rendered in a sandboxed iframe
+  with a CSP that blocks scripts and remote content (browser level);
+  attachments are served as `application/octet-stream` downloads. Not done:
+  outgoing attachments, HTML composing, per-address access control.
 - [~] Remote-node completeness: manual, scheduled and pre-restore backups now
   stream through the authenticated agent connection into panel storage. Remote
   restore uses the same staged archive validation and keeps the old workspace
@@ -1502,6 +1514,7 @@ Migrations added since 0.2.0 (the schema-version assertion in
 | `0077_node_usage_load_io.sql` | Additive: `node_usage.load_sum`, `disk_read_sum`, `disk_write_sum` (sums divided by `samples`) and `swap_max`, all `NOT NULL DEFAULT 0` with non-negative checks; hourly rows whose raw samples still exist are backfilled from `node_telemetry`, daily rows from the hourly ones. Covered by `TestMigrateIdempotentAndSchema` (78 versions) and `TestNodeRollupsKeepLoadDiskIOAndSwap` |
 | `0078_site_page_layout.sql` | Additive: `sites.page_layout` (`TEXT NOT NULL DEFAULT '{}'`, checked `json_valid` and at most 32768 bytes), the generated page's layout; existing pages get `{}`, which renders the defaults. Covered by `TestMigrateIdempotentAndSchema` (79 versions), `TestSiteBaseDomainsMigrationKeepsSites`, `TestBotSitePageAndEditableDraft` and the `internal/sitehost` public page tests |
 | `0079_billing.sql` | Additive: `billing_plans`, `billing_providers` (settings JSON, sealed secrets), `billing_profiles`, `billing_payment_methods` (sealed token, bound amount), `billing_subscriptions` (one live per workspace), `billing_invoices` (one non-void invoice per subscription period, unique numbers), `billing_payments` (unique provider reference per provider) and `billing_counters`. No existing table changes. Covered by `TestMigrateIdempotentAndSchema` (80 versions), `TestBillingSubscribeRenewSuspendAndRecover` and `TestBillingBankTransferAndCallbacks` |
+| `0080_mailbox.sql` | Additive: `mail_messages` (direction, folder, mailbox address, addresses as JSON, text and HTML bodies, Message-Id threading, read state; unique inbound Message-Id per mailbox) and `mail_attachments` (content kept up to the size limit, deleted with the message). No existing table changes. Covered by `TestMigrateIdempotentAndSchema` (81 versions) and `TestMailbox` |
 | `0054_web_apps.sql` | Rebuilds `bots` (kind gains `web`, runtime gains `php`, new `release_command`) and `sites` (mode gains `app`; `app_id`, `framework`, `build_output_dir`, `app_port`, `health_path`, `max_body_bytes`) with explicit column lists and foreign keys off (checked with `PRAGMA foreign_key_check`; all indexes recreated); additive `site_releases.source_ref` and `bot_health_probes.target` (`host`/`app`). Covered by `apps_migration_test.go` |
 | `0030_ai_global_chat.sql` | Rebuilds `ai_conversations` so a chat may have no target; `ai_runs.bot_id`/`site_id`, `ai_messages.context_json` (the conversation subtree is stashed and restored, rows preserved) |
 

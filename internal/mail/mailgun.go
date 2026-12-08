@@ -66,6 +66,12 @@ type Message struct {
 	Tag     string // Mailgun o:tag, for grouping in its dashboard
 	// TestMode asks Mailgun to accept the message without delivering it.
 	TestMode bool
+	// From overrides Config.From (a mailbox reply from support@…).
+	From string
+	// Cc are extra visible recipients (Send only).
+	Cc []string
+	// Headers are extra MIME headers, such as In-Reply-To and References.
+	Headers map[string]string
 }
 
 // Error is a failure reported by Mailgun, reduced to a status code and a
@@ -187,7 +193,15 @@ func (c *Client) Send(ctx context.Context, cfg Config, m Message) (string, error
 	if err != nil {
 		return "", err
 	}
-	return c.send(ctx, cfg, m, [][2]string{{"to", to}})
+	rcpt := [][2]string{{"to", to}}
+	for _, cc := range m.Cc {
+		a, err := ValidateAddress(cc)
+		if err != nil {
+			return "", err
+		}
+		rcpt = append(rcpt, [2]string{"cc", a})
+	}
+	return c.send(ctx, cfg, m, rcpt)
 }
 
 func (c *Client) send(ctx context.Context, cfg Config, m Message, recipients [][2]string) (string, error) {
@@ -206,7 +220,11 @@ func (c *Client) send(ctx context.Context, cfg Config, m Message, recipients [][
 
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
-	fields := append([][2]string{{"from", cfg.From}}, recipients...)
+	from := cfg.From
+	if m.From != "" {
+		from = m.From
+	}
+	fields := append([][2]string{{"from", from}}, recipients...)
 	fields = append(fields, [2]string{"subject", subject}, [2]string{"text", m.Text})
 	if m.HTML != "" {
 		fields = append(fields, [2]string{"html", m.HTML})
@@ -216,6 +234,12 @@ func (c *Client) send(ctx context.Context, cfg Config, m Message, recipients [][
 	}
 	if m.TestMode {
 		fields = append(fields, [2]string{"o:testmode", "yes"})
+	}
+	for k, v := range m.Headers {
+		if strings.ContainsAny(k+v, "\r\n\x00") {
+			return "", errors.New("a mail header contains a line break")
+		}
+		fields = append(fields, [2]string{"h:" + k, v})
 	}
 	for _, f := range fields {
 		if err := w.WriteField(f[0], f[1]); err != nil {

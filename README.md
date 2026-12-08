@@ -160,6 +160,8 @@ on the smallest VPS you have.
   Billing module is turned on.
 - **Legal pages**: publish a Terms of Service, Privacy Policy and Refund Policy
   from built-in drafts filled with your business details.
+- **Mailbox**: read mail to your support address and reply from the panel,
+  received and sent through Mailgun.
 
 <p align="center">
   <img src="docs/readme/how-it-works.png" alt="How it fits together: one rivetpanel binary drives Docker on this host and on remote nodes" width="100%">

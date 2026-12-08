@@ -82,6 +82,7 @@ type Deps struct {
 	Tickets       *service.TicketService            // nil disables support tickets
 	Billing       *service.BillingService           // nil disables billing (module "billing")
 	Legal         *service.LegalService             // terms, privacy and refund pages; nil disables them
+	Mailbox       *service.MailboxService           // the shared mailbox; nil disables it
 	KB            *service.KBService                // nil disables the knowledgebase (help center)
 	Status        *service.StatusService            // nil disables the status page
 	Usage         *service.UsageService             // nil disables usage analytics
@@ -173,6 +174,7 @@ type panel struct {
 	tickets       *service.TicketService
 	billing       *service.BillingService
 	legal         *service.LegalService
+	mailbox       *service.MailboxService
 	kb            *service.KBService
 	status        *service.StatusService
 	usage         *service.UsageService
@@ -278,7 +280,7 @@ func New(d Deps) *fiber.App {
 		return c.JSON(fiber.Map{"status": "ok", "checks": checks})
 	})
 	if d.Auth != nil && d.Bots != nil {
-		s := &panel{log: d.Log, auth: d.Auth, bots: d.Bots, oauth: d.OAuth, sftp: d.SFTP, analytics: d.Analytics, publicURL: d.PublicURL, registry: d.Registry, stats: d.Stats, backups: d.Backups, moves: d.Moves, deploy: d.Deploy, ops: d.Ops, audit: d.Audit, schedules: d.Schedules, mfa: d.MFA, tokens: d.Tokens, clients: d.Clients, oidc: d.OIDC, passkeys: d.Passkeys, enrollment: d.Enrollment, agentControl: d.AgentControl, gameAddress: d.GameAddress, games: d.Games, containers: d.Containers, extensions: d.Extensions, router: d.Router, health: d.Health, settings: d.Settings, mail: d.Mail, notifications: d.Notifications, tickets: d.Tickets, billing: d.Billing, legal: d.Legal, kb: d.KB, status: d.Status, usage: d.Usage, resets: d.Resets, verify: d.Verify, mailPrefs: d.MailPrefs, sites: d.Sites, ai: d.AI, agent: d.Agent, env: d.Env, host: d.Host, metrics: d.Metrics, streams: make(chan struct{}, maxHostStreams), logs: d.Logs, logArchive: d.LogArchive, setupCodeFile: d.SetupCodeFile, onSetupDone: d.OnSetupDone, statsLimit: console.NewLimiter(0, 0, 0), catalog: d.Catalog, secureCookies: d.SecureCookies, modules: d.Modules,
+		s := &panel{log: d.Log, auth: d.Auth, bots: d.Bots, oauth: d.OAuth, sftp: d.SFTP, analytics: d.Analytics, publicURL: d.PublicURL, registry: d.Registry, stats: d.Stats, backups: d.Backups, moves: d.Moves, deploy: d.Deploy, ops: d.Ops, audit: d.Audit, schedules: d.Schedules, mfa: d.MFA, tokens: d.Tokens, clients: d.Clients, oidc: d.OIDC, passkeys: d.Passkeys, enrollment: d.Enrollment, agentControl: d.AgentControl, gameAddress: d.GameAddress, games: d.Games, containers: d.Containers, extensions: d.Extensions, router: d.Router, health: d.Health, settings: d.Settings, mail: d.Mail, notifications: d.Notifications, tickets: d.Tickets, billing: d.Billing, legal: d.Legal, mailbox: d.Mailbox, kb: d.KB, status: d.Status, usage: d.Usage, resets: d.Resets, verify: d.Verify, mailPrefs: d.MailPrefs, sites: d.Sites, ai: d.AI, agent: d.Agent, env: d.Env, host: d.Host, metrics: d.Metrics, streams: make(chan struct{}, maxHostStreams), logs: d.Logs, logArchive: d.LogArchive, setupCodeFile: d.SetupCodeFile, onSetupDone: d.OnSetupDone, statsLimit: console.NewLimiter(0, 0, 0), catalog: d.Catalog, secureCookies: d.SecureCookies, modules: d.Modules,
 			console: d.Console, consoleLimit: d.ConsoleLimit, baseCtx: d.BaseCtx, nodes: d.Nodes, files: d.Files, maxUpload: d.MaxUpload,
 			runnerReady: d.RunnerReady, buildMemory: d.BuildMemory, diagnostics: d.Diagnostics, live: d.Live}
 		if s.buildMemory == 0 {
@@ -409,6 +411,9 @@ func (s *panel) routes(v1 fiber.Router) {
 	}
 	if s.legal != nil {
 		s.legalPublicRoutes(v1)
+	}
+	if s.mailbox != nil {
+		s.mailboxPublicRoutes(v1)
 	}
 	if s.mfa != nil {
 		v1.Post("/auth/mfa", newLimiter(limiter.Config{
@@ -552,6 +557,9 @@ func (s *panel) routes(v1 fiber.Router) {
 	}
 	if s.legal != nil {
 		s.legalRoutes(authed)
+	}
+	if s.mailbox != nil {
+		s.mailboxRoutes(authed)
 	}
 	if s.kb != nil {
 		s.kbManageRoutes(authed)

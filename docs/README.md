@@ -96,6 +96,7 @@ Install, configure, secure, back up and extend a RivetPanel installation.
 - [Automation API](guide/07-operate/11-automation-api.md): Let scripts and CI pipelines check, restart, deploy and back up your bots with scoped tokens that never outrank you.
 - [Diagnostics and footprint](guide/07-operate/12-diagnostics.md) (administrators): Check the installation's health from the browser or the shell, and know how much memory the panel itself uses.
 - [Legal pages](guide/07-operate/13-legal-pages.md) (administrators): Publish a Terms of Service, Privacy Policy and Refund Policy for your panel from built-in drafts, filled with your business details.
+- [Mailbox](guide/07-operate/14-mailbox.md) (administrators): Read the email sent to your support address and answer it from the panel, through the same Mailgun account the panel sends with.
 
 ## Billing
 

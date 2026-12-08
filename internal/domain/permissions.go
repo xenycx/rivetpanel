@@ -54,6 +54,7 @@ const (
 	PermAnalyticsView    = "analytics.view"
 	PermExtensionsManage = "extensions.manage"
 	PermBillingManage    = "billing.manage"
+	PermMailbox          = "mailbox.use"
 )
 
 // PermissionInfo describes one permission for the roles editor.
@@ -102,6 +103,7 @@ var Permissions = []PermissionInfo{
 	{PermStatusManage, "administration", "Status page", "Configure the public status page, its components, incidents and scheduled maintenance."},
 	{PermExtensionsManage, "administration", "Extensions", "Turn installed extensions on and off, change their settings and see their status. Installing extensions, granting their capabilities and trusting publisher keys stay with built-in administrators."},
 	{PermBillingManage, "administration", "Billing", "Plans, payment providers (TBC, Bank of Georgia, bank transfer), every workspace's subscription, invoices, refunds and billing settings."},
+	{PermMailbox, "administration", "Mailbox", "Read the email sent to the panel's mailbox addresses (such as support@) and reply or write from them."},
 	{PermAnalyticsView, "administration", "Usage analytics", "Panel-wide usage analytics: accounts, apps, resource use, deployments, backups and top consumers (nodes only with Nodes, tickets only with ticket access)."},
 }
 

@@ -25,6 +25,7 @@ const (
 	NotifyTickets       = "tickets"
 	NotifyExtensions    = "extensions"
 	NotifyBilling       = "billing"
+	NotifyMailbox       = "mailbox"
 )
 
 // NotificationCategory describes a category for the preferences page.
@@ -52,6 +53,7 @@ var NotificationCategories = []NotificationCategory{
 	{NotifyAnnouncements, "Announcements", "Announcements from the panel's administrators.", false, false, ""},
 	{NotifyTickets, "Support tickets", "Replies and status changes on support tickets.", true, false, ""},
 	{NotifyBilling, "Billing", "Payments received, payments due, failed renewals and suspended plans for workspaces you own (and, for billing administrators, payments that need checking).", true, false, ""},
+	{NotifyMailbox, "Mailbox", "New email to the panel's mailbox addresses (accounts that read the mailbox).", true, false, PermMailbox},
 	{NotifyExtensions, "Extensions", "Messages from panel extensions, and extensions that stopped after repeated failures (accounts that manage extensions).", true, false, ""},
 }
 

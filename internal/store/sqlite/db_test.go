@@ -65,7 +65,7 @@ func TestMigrateIdempotentAndSchema(t *testing.T) {
 	}
 	var versions int
 	db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&versions)
-	if versions != 80 {
+	if versions != 81 {
 		t.Fatalf("versions = %d", versions)
 	}
 	var tables int
@@ -83,8 +83,9 @@ func TestMigrateIdempotentAndSchema(t *testing.T) {
 		'support_message_revisions','support_message_reactions','support_labels','support_ticket_labels',
 		'support_saved_replies','support_ticket_watchers','user_domain_tokens','user_domains',
 		'container_samples','process_snapshots','load_spikes','billing_plans','billing_providers','billing_profiles',
-		'billing_payment_methods','billing_subscriptions','billing_invoices','billing_payments','billing_counters')`).Scan(&tables)
-	if tables != 78 {
+		'billing_payment_methods','billing_subscriptions','billing_invoices','billing_payments','billing_counters',
+		'mail_messages','mail_attachments')`).Scan(&tables)
+	if tables != 80 {
 		t.Fatalf("tables = %d", tables)
 	}
 }
