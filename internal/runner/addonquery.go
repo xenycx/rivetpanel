@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -84,17 +85,36 @@ const (
 //
 // Read mode is enforced by the database, not by the query text: SQL reads
 // run as a separate reader account (ReaderUser) that holds only SELECT
-// rights, re-provisioned for every query with a new random password that
-// expires within minutes. A read query therefore cannot write even if it
-// switches its own session to read-write, so code that may only read (an
-// extension without a confirmed change) cannot change data. Changes run as
-// the add-on's own account and only after the person confirmed them.
+// rights, with a random password that expires within minutes. The account
+// is provisioned by its own short client run, one at a time per database,
+// and its password is reused for a short while, so reads that arrive
+// together (the table list and its rows) neither change the role at the
+// same moment nor replace each other's password. The read itself never
+// receives the add-on's password. A read query therefore cannot write even
+// if it switches its own session to read-write, so code that may only read
+// (an extension without a confirmed change) cannot change data. Changes run
+// as the add-on's own account and only after the person confirmed them.
 type AddonQuerier struct {
 	Docker    Docker
 	User      string
 	InstallID string
 	Timeout   time.Duration
+
+	readersMu sync.Mutex
+	readers   map[string]*readerSlot
 }
+
+// readerSlot holds the reader password of one bot's database add-on.
+type readerSlot struct {
+	mu     sync.Mutex
+	pw     string
+	issued time.Time
+}
+
+const (
+	readerValid = 5 * time.Minute // the password's lifetime in the database
+	readerReuse = 2 * time.Minute // how long new reads keep using it
+)
 
 var (
 	mongoName  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
@@ -134,7 +154,11 @@ const ReaderUser = "rivet_reader"
 func readerSetup(kind, pw string, until time.Time) string {
 	switch kind {
 	case "postgres":
-		return `DO $$BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '` + ReaderUser + `') THEN CREATE ROLE ` + ReaderUser + `; END IF; END$$; ` +
+		// The advisory lock serializes setups that still meet (for example
+		// from two panel processes): ALTER ROLE on the same role from two
+		// transactions at once fails with "tuple concurrently updated".
+		return `SELECT pg_advisory_xact_lock(hashtext('` + ReaderUser + `')); ` +
+			`DO $$BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '` + ReaderUser + `') THEN CREATE ROLE ` + ReaderUser + `; END IF; END$$; ` +
 			`ALTER ROLE ` + ReaderUser + ` WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '` + pw + `' VALID UNTIL '` + until.UTC().Format("2006-01-02 15:04:05") + `+00'; ` +
 			`GRANT pg_read_all_data TO ` + ReaderUser + `; ` +
 			`ALTER ROLE ` + ReaderUser + ` SET default_transaction_read_only = on;`
@@ -172,6 +196,7 @@ func (a *AddonQuerier) Query(ctx context.Context, b domain.Bot, kind, password s
 		return res, domain.Invalid("this app has no " + k.DisplayName + " add-on")
 	}
 	write := q.Mode == "write"
+	reader := false // a SQL read, run as ReaderUser
 	var entry []string
 	env := []string{"HOME=/tmp"}
 	switch kind {
@@ -186,11 +211,9 @@ func (a *AddonQuerier) Query(ctx context.Context, b domain.Bot, kind, password s
 			break
 		}
 		opts += " -c default_transaction_read_only=on"
-		rpw := randomHex(24)
-		env = append(env, "PGCONNECT_TIMEOUT=5", "RIVET_PW="+password, "RIVET_RPW="+rpw, "RIVET_OPTS="+opts,
-			"RIVET_SETUP="+readerSetup(kind, rpw, time.Now().Add(2*time.Minute)), "RIVET_Q="+q.Query)
-		entry = []string{"sh", "-c", `PGPASSWORD="$RIVET_PW" PGOPTIONS="-c client_min_messages=warning" psql -X -q -v ON_ERROR_STOP=1 -h postgres -U bot -d bot -c "$RIVET_SETUP" >/dev/null && ` +
-			`PGPASSWORD="$RIVET_RPW" PGOPTIONS="$RIVET_OPTS" exec psql -X -q -v ON_ERROR_STOP=1 --csv -P footer=off -h postgres -U ` + ReaderUser + ` -d bot -c "$RIVET_Q"`}
+		reader = true
+		env = append(env, "PGCONNECT_TIMEOUT=5", "RIVET_OPTS="+opts, "RIVET_Q="+q.Query)
+		entry = []string{"sh", "-c", `PGPASSWORD="$RIVET_RPW" PGOPTIONS="$RIVET_OPTS" exec psql -X -q -v ON_ERROR_STOP=1 --csv -P footer=off -h postgres -U ` + ReaderUser + ` -d bot -c "$RIVET_Q"`}
 	case "mariadb":
 		if strings.TrimSpace(q.Query) == "" || len(q.Query) > 20000 {
 			return res, domain.Invalid("enter a SQL query (at most 20000 characters)")
@@ -202,10 +225,9 @@ func (a *AddonQuerier) Query(ctx context.Context, b domain.Bot, kind, password s
 			break
 		}
 		pre += "SET SESSION TRANSACTION READ ONLY; "
-		rpw := randomHex(24)
-		env = append(env, "RIVET_PW="+password, "RIVET_RPW="+rpw, "RIVET_SETUP="+readerSetup(kind, rpw, time.Time{}), "RIVET_Q="+pre+q.Query)
-		entry = []string{"sh", "-c", `MYSQL_PWD="$RIVET_PW" mariadb --connect-timeout=5 -h mariadb -u root -e "$RIVET_SETUP" >/dev/null && ` +
-			`MYSQL_PWD="$RIVET_RPW" exec mariadb --connect-timeout=5 -h mariadb -u ` + ReaderUser + ` bot --batch -e "$RIVET_Q"`}
+		reader = true
+		env = append(env, "RIVET_Q="+pre+q.Query)
+		entry = []string{"sh", "-c", `MYSQL_PWD="$RIVET_RPW" exec mariadb --connect-timeout=5 -h mariadb -u ` + ReaderUser + ` bot --batch -e "$RIVET_Q"`}
 	case "redis":
 		if len(q.Args) == 0 || len(q.Args) > 32 {
 			return res, domain.Invalid("enter a Redis command")
@@ -260,49 +282,37 @@ func (a *AddonQuerier) Query(ctx context.Context, b domain.Bot, kind, password s
 	if err != nil {
 		return res, err
 	}
-	user := a.User
-	if user == "" {
-		user = "65532:65532"
-	}
-	spec := ContainerSpec{Name: "rivetpanel-query-" + uuid.NewString(), Role: RoleDiagnostic, BotID: b.ID, NodeID: b.NodeID, InstallID: a.InstallID,
-		Image: image, Entrypoint: entry, Env: env, User: user, Network: AddonNetwork(b.ID),
-		MemoryBytes: addonQueryMemory, NanoCPUs: 500_000_000, PidsLimit: 64, TmpfsBytes: 16 << 20}
-	id, err := a.Docker.Create(rctx, spec)
-	if err != nil {
-		return res, err
-	}
-	defer func() {
-		clean, c := context.WithTimeout(context.Background(), 30*time.Second)
-		defer c()
-		_ = a.Docker.Remove(clean, id)
-	}()
-	if err := a.Docker.Start(rctx, id); err != nil {
-		return res, err
-	}
-	code, waitErr := a.Docker.Wait(rctx, id)
-	out, _ := a.Docker.Tail(context.Background(), id, 20000)
-	if password != "" {
-		out = strings.ReplaceAll(out, password, "•••")
+	var code int64
+	var out string
+	if reader {
+		// A reused password can stop working (the add-on's data was reset,
+		// or another read just renewed it): renew it and try once more.
+		for attempt := 0; ; attempt++ {
+			var rpw string
+			rpw, err = a.readerPassword(rctx, b, kind, image, password, "")
+			if err != nil {
+				return res, err
+			}
+			code, out, err = a.run(rctx, b, image, entry, append(env[:len(env):len(env)], "RIVET_RPW="+rpw), password, rpw)
+			if err != nil || attempt > 0 || code == 0 || !readerLoginFailed(out) {
+				break
+			}
+			if _, err = a.readerPassword(rctx, b, kind, image, password, rpw); err != nil {
+				return res, err
+			}
+		}
+	} else {
+		code, out, err = a.run(rctx, b, image, entry, env, password)
 	}
 	res.Millis = time.Since(start).Milliseconds()
-	if waitErr != nil {
-		if rctx.Err() != nil {
-			return res, domain.Invalid("the query did not finish in time")
-		}
-		return res, waitErr
+	if err != nil {
+		return res, err
 	}
 	if len(out) > addonQueryBytes {
 		out, res.Truncated = out[:addonQueryBytes], true
 	}
 	if code != 0 {
-		msg := strings.TrimSpace(out)
-		if msg == "" {
-			msg = fmt.Sprintf("the client exited with status %d", code)
-		}
-		if strings.Contains(msg, "could not translate host name") || strings.Contains(msg, "Unknown server host") || strings.Contains(msg, "ECONNREFUSED") || strings.Contains(msg, "Could not connect") {
-			msg += " (is the app started? Its add-ons run while it runs)"
-		}
-		return res, domain.Invalid(clipQuery(msg, 2000))
+		return res, clientError(code, out)
 	}
 	switch kind {
 	case "postgres":
@@ -315,6 +325,109 @@ func (a *AddonQuerier) Query(ctx context.Context, b domain.Bot, kind, password s
 		err = parseMongo(out, &res)
 	}
 	return res, err
+}
+
+// readerPassword returns a working reader password for the add-on, setting
+// one up when there is none yet, the current one is due for renewal, or it
+// is failed (a password that just did not work). Setups for one database
+// run one at a time, and a read waits for a setup in progress.
+func (a *AddonQuerier) readerPassword(ctx context.Context, b domain.Bot, kind, image, password, failed string) (string, error) {
+	a.readersMu.Lock()
+	if a.readers == nil {
+		a.readers = map[string]*readerSlot{}
+	}
+	key := b.ID + "/" + kind
+	slot := a.readers[key]
+	if slot == nil {
+		slot = &readerSlot{}
+		a.readers[key] = slot
+	}
+	a.readersMu.Unlock()
+
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	if slot.pw != "" && slot.pw != failed && time.Since(slot.issued) < readerReuse {
+		return slot.pw, nil
+	}
+	slot.pw = ""
+	rpw, issued := randomHex(24), time.Now()
+	env := []string{"HOME=/tmp", "RIVET_PW=" + password, "RIVET_SETUP=" + readerSetup(kind, rpw, issued.Add(readerValid))}
+	var entry []string
+	switch kind {
+	case "postgres":
+		env = append(env, "PGCONNECT_TIMEOUT=5")
+		entry = []string{"sh", "-c", `PGPASSWORD="$RIVET_PW" PGOPTIONS="-c client_min_messages=warning" exec psql -X -q -v ON_ERROR_STOP=1 -h postgres -U bot -d bot -c "$RIVET_SETUP" >/dev/null`}
+	case "mariadb":
+		entry = []string{"sh", "-c", `MYSQL_PWD="$RIVET_PW" exec mariadb --connect-timeout=5 -h mariadb -u root -e "$RIVET_SETUP" >/dev/null`}
+	default:
+		return "", domain.Invalid("no reader account for " + kind)
+	}
+	code, out, err := a.run(ctx, b, image, entry, env, password, rpw)
+	if err != nil {
+		return "", err
+	}
+	if code != 0 {
+		return "", clientError(code, out)
+	}
+	slot.pw, slot.issued = rpw, issued
+	return rpw, nil
+}
+
+// readerLoginFailed reports whether the client could not sign in as the
+// reader account (its password was replaced, expired or the role is gone).
+func readerLoginFailed(out string) bool {
+	return strings.Contains(out, ReaderUser) &&
+		(strings.Contains(out, "password authentication failed") || strings.Contains(out, "does not exist") || strings.Contains(out, "Access denied"))
+}
+
+// run starts one disposable client container and returns its exit status
+// and output with the given secrets masked.
+func (a *AddonQuerier) run(ctx context.Context, b domain.Bot, image string, entry, env []string, secrets ...string) (int64, string, error) {
+	user := a.User
+	if user == "" {
+		user = "65532:65532"
+	}
+	spec := ContainerSpec{Name: "rivetpanel-query-" + uuid.NewString(), Role: RoleDiagnostic, BotID: b.ID, NodeID: b.NodeID, InstallID: a.InstallID,
+		Image: image, Entrypoint: entry, Env: env, User: user, Network: AddonNetwork(b.ID),
+		MemoryBytes: addonQueryMemory, NanoCPUs: 500_000_000, PidsLimit: 64, TmpfsBytes: 16 << 20}
+	id, err := a.Docker.Create(ctx, spec)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() {
+		clean, c := context.WithTimeout(context.Background(), 30*time.Second)
+		defer c()
+		_ = a.Docker.Remove(clean, id)
+	}()
+	if err := a.Docker.Start(ctx, id); err != nil {
+		return 0, "", err
+	}
+	code, waitErr := a.Docker.Wait(ctx, id)
+	out, _ := a.Docker.Tail(context.Background(), id, 20000)
+	for _, s := range secrets {
+		if s != "" {
+			out = strings.ReplaceAll(out, s, "•••")
+		}
+	}
+	if waitErr != nil {
+		if ctx.Err() != nil {
+			return 0, out, domain.Invalid("the query did not finish in time")
+		}
+		return 0, out, waitErr
+	}
+	return code, out, nil
+}
+
+// clientError turns a failed client run into a message for the person.
+func clientError(code int64, out string) error {
+	msg := strings.TrimSpace(out)
+	if msg == "" {
+		msg = fmt.Sprintf("the client exited with status %d", code)
+	}
+	if strings.Contains(msg, "could not translate host name") || strings.Contains(msg, "Unknown server host") || strings.Contains(msg, "ECONNREFUSED") || strings.Contains(msg, "Could not connect") {
+		msg += " (is the app started? Its add-ons run while it runs)"
+	}
+	return domain.Invalid(clipQuery(msg, 2000))
 }
 
 func parseDelimited(out string, sep rune, res *AddonQueryResult) error {

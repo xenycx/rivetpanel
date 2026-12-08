@@ -75,8 +75,11 @@ items state exactly what remains.
   (HTTP interactions, per-person scoped consent, single-use confirmation
   buttons) and the **database browser** (disposable client containers on the
   add-on network; SQL reads run as a `rivet_reader` database account with
-  only read rights, re-provisioned with a fresh expiring password per query,
-  so read mode is enforced by the **database** for PostgreSQL and MariaDB
+  only read rights and a random password that expires within minutes,
+  set up one at a time per database (a panel lock plus a PostgreSQL advisory
+  lock) and reused for up to two minutes, so parallel reads no longer fail
+  with "tuple concurrently updated"; the read itself never gets the add-on's
+  password; so read mode is enforced by the **database** for PostgreSQL and MariaDB
   (verified against PostgreSQL 17 and MariaDB 11); Redis and MongoDB reads
   remain an application allowlist; confirmed changes show exactly the
   request that runs; local nodes only). SQLite files in an app's files

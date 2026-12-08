@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/xenycx/rivetpanel/internal/domain"
@@ -19,7 +20,8 @@ func queryBot(kinds ...string) domain.Bot {
 func TestAddonQueryPostgresReadOnly(t *testing.T) {
 	f := newFake()
 	var spec ContainerSpec
-	f.onCreate = func(s ContainerSpec) { spec = s }
+	var specs []ContainerSpec
+	f.onCreate = func(s ContainerSpec) { spec = s; specs = append(specs, s) }
 	f.tail = "id,name\n1,alpha\n2,\"be,ta\"\n"
 	q := &AddonQuerier{Docker: f}
 	res, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select id, name from t; -- \"$(rm -rf /)\""})
@@ -29,17 +31,31 @@ func TestAddonQueryPostgresReadOnly(t *testing.T) {
 	if len(res.Columns) != 2 || len(res.Rows) != 2 || res.Rows[1][1] != "be,ta" {
 		t.Fatalf("%+v", res)
 	}
+	if len(specs) != 2 {
+		t.Fatalf("want a setup run and a query run, got %d", len(specs))
+	}
+	// The reader is set up as the add-on's account in its own run, with an
+	// advisory lock so two setups never alter the role at the same moment.
+	setup := strings.Join(specs[0].Env, "\n")
+	if !strings.Contains(setup, "RIVET_PW=s3cret") || !strings.Contains(setup, "pg_advisory_xact_lock") ||
+		!strings.Contains(setup, "GRANT pg_read_all_data TO "+ReaderUser) || !strings.Contains(setup, "NOSUPERUSER") {
+		t.Fatalf("setup env: %s", setup)
+	}
 	// Reads run as the reader account, which a query cannot switch out of:
 	// it holds only read rights, whatever the session settings say.
 	env := strings.Join(spec.Env, "\n")
 	entry := strings.Join(spec.Entrypoint, " ")
-	if !strings.Contains(env, "default_transaction_read_only=on") || !strings.Contains(env, "RIVET_PW=s3cret") ||
-		!strings.Contains(env, "GRANT pg_read_all_data TO "+ReaderUser) || !strings.Contains(env, "NOSUPERUSER") ||
+	if !strings.Contains(env, "default_transaction_read_only=on") || !strings.Contains(env, "RIVET_RPW=") ||
 		!strings.Contains(entry, "-U "+ReaderUser) || !strings.Contains(entry, `PGPASSWORD="$RIVET_RPW"`) {
 		t.Fatalf("env: %s\nentry: %s", env, entry)
 	}
-	if strings.Contains(env, "RIVET_RPW=s3cret") || strings.Contains(entry, "s3cret") {
-		t.Fatal("the reader must get its own password")
+	if strings.Contains(env, "s3cret") || strings.Contains(entry, "s3cret") {
+		t.Fatal("the read must not get the add-on's password")
+	}
+	// A read soon after reuses the reader instead of altering it again.
+	specs = nil
+	if _, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select 1"}); err != nil || len(specs) != 1 {
+		t.Fatalf("err=%v runs=%d", err, len(specs))
 	}
 	// The query travels in the environment, never in the command line.
 	if strings.Contains(strings.Join(spec.Entrypoint, " "), "select") || spec.Network != AddonNetwork(queryBot().ID) || spec.WorkspaceHostPath != "" || spec.MemoryBytes > 128<<20 {
@@ -65,7 +81,7 @@ func TestAddonQueryMariaDBReadsAsReader(t *testing.T) {
 	if _, err := q.Query(context.Background(), queryBot("mariadb"), "mariadb", "s3cret", AddonQuery{Mode: "read", Query: "SET SESSION TRANSACTION READ WRITE; DELETE FROM t"}); err != nil {
 		t.Fatal(err)
 	}
-	env := strings.Join(spec.Env, "\n")
+	env := strings.Join(f.created[0].Env, "\n")
 	entry := strings.Join(spec.Entrypoint, " ")
 	if !strings.Contains(env, "GRANT SELECT, SHOW VIEW ON `bot`.* TO '"+ReaderUser+"'@'%'") || !strings.Contains(env, "REVOKE ALL PRIVILEGES") ||
 		!strings.Contains(entry, "-u "+ReaderUser) || strings.Contains(entry, "-u bot") {
@@ -118,6 +134,73 @@ func TestAddonQueryErrorsHidePassword(t *testing.T) {
 	_, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select 1"})
 	if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "•••") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// Reads that arrive together set the reader up once and all use the same
+// password, so none fails with "tuple concurrently updated" or a password
+// another read replaced.
+func TestAddonQueryConcurrentReadsShareReader(t *testing.T) {
+	f := newFake()
+	var mu sync.Mutex
+	var setups int
+	pws := map[string]bool{}
+	f.onCreate = func(s ContainerSpec) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, e := range s.Env {
+			if strings.HasPrefix(e, "RIVET_SETUP=") {
+				setups++
+			}
+			if strings.HasPrefix(e, "RIVET_RPW=") {
+				pws[e] = true
+			}
+		}
+	}
+	f.tail = "n\n1\n"
+	q := &AddonQuerier{Docker: f}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select 1"}); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if setups != 1 || len(pws) != 1 {
+		t.Fatalf("setups=%d passwords=%d", setups, len(pws))
+	}
+}
+
+// A reader password that stops working (the data was reset) is renewed and
+// the read tried once more.
+func TestAddonQueryRenewsRejectedReader(t *testing.T) {
+	f := newFake()
+	f.tail = "n\n1\n"
+	q := &AddonQuerier{Docker: f}
+	if _, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select 1"}); err != nil {
+		t.Fatal(err)
+	}
+	var runs int
+	f.onCreate = func(s ContainerSpec) { runs++ }
+	fail := true
+	f.onStart = func(id string) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if fail && !strings.Contains(strings.Join(f.specs[id].Env, "\n"), "RIVET_SETUP=") {
+			fail = false
+			f.conts[id].ExitCode = 2
+			f.tail = `psql: error: FATAL:  password authentication failed for user "` + ReaderUser + `"`
+			return
+		}
+		f.tail = "n\n1\n"
+	}
+	res, err := q.Query(context.Background(), queryBot("postgres"), "postgres", "s3cret", AddonQuery{Mode: "read", Query: "select 1"})
+	if err != nil || len(res.Rows) != 1 || runs != 3 {
+		t.Fatalf("res=%+v err=%v runs=%d", res, err, runs)
 	}
 }
 

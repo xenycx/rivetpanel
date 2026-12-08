@@ -225,9 +225,11 @@ rows and 1 MiB.
 
 - PostgreSQL and MariaDB reads run as a separate `rivet_reader` account with
   only read rights (`pg_read_all_data`; `SELECT` and `SHOW VIEW` on the `bot`
-  database). The panel re-creates it for every query with a new random
-  password that expires within minutes, so a query that switches its own
-  session to read-write still cannot change, drop or create anything.
+  database). The panel sets it up with a random password that expires
+  within minutes and renews it every two minutes, one setup at a time per
+  database, so a query that switches its own session to read-write still
+  cannot change, drop or create anything. The read itself never receives
+  the add-on's password.
 - Redis reads are limited to an allowlist of read commands, and MongoDB to
   `find`, `count` and `aggregate` without `$out` or `$merge`.
   [enforced: panel]

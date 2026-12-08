@@ -6,6 +6,24 @@ authoritative current version.
 
 ## Unreleased
 
+## 1.23.1 - 2026-12-08
+
+### Fixed
+
+- **Database reads no longer fail with "tuple concurrently updated".** When
+  the table viewer sent several reads at once (the table list and its rows),
+  each one altered the PostgreSQL `rivet_reader` role at the same moment and
+  PostgreSQL rejected one of them; on MariaDB a read could also lose its
+  password to a parallel read. The reader account is now set up once per
+  database at a time, reused for up to two minutes, renewed automatically if
+  it stops working, and PostgreSQL setups also take an advisory lock.
+
+### Security
+
+- **SQL reads no longer receive the add-on's password.** The reader account
+  is set up in a separate short client run; the read runs only with the
+  reader's expiring password.
+
 ## 1.23.0 - 2026-12-04
 
 ### Added
