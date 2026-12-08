@@ -6,6 +6,23 @@ authoritative current version.
 
 ## Unreleased
 
+### Planned
+
+- **Payment provider page**: fix the layout (the Callback URL, Status and
+  Connects to cards overflow the right edge and the page scrolls sideways),
+  and turn the setup into guided steps: credentials, callback URL, test,
+  turn on. Payment methods become checkboxes; advanced options are grouped.
+- **Invoices and payments for administrators**: manual invoices, edit or void
+  open invoices, discounts and credits, mark paid with a reference, resend
+  and PDF download, filters, paging and CSV export; full and partial refunds
+  from the list, retry a failed payment, a per-workspace billing view, plan
+  and renewal changes from the admin side, and a revenue and overdue
+  overview.
+- **More payment providers** so billing does not depend on one bank's
+  approval: candidates to evaluate are other Georgian gateways (such as
+  Flitt, Payze and Keepz) and international ones (Stripe, Paddle or Lemon
+  Squeezy, PayPal), with bank transfer kept as the fallback.
+
 ## 1.25.0 - 2026-12-09
 
 ### Added
