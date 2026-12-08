@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LegalLinks from '$lib/components/LegalLinks.svelte';
 	import { session } from '$lib/session.svelte';
 	import { theme, cycleTheme } from '$lib/ui/theme.svelte';
 	import Icon, { type IconName } from '$lib/components/ui/Icon.svelte';
@@ -350,6 +351,7 @@
 			<span class="flex-1"></span>
 			<a href="/status" class="hover:text-ink">Status</a>
 			<a href="/help" class="hover:text-ink">Help center</a>
+			<LegalLinks />
 			<a href={repo} class="hover:text-ink" target="_blank" rel="noopener">Source</a>
 		</div>
 		<p class="mx-auto max-w-6xl px-5 pb-8 text-label text-muted">Game names and logos belong to their owners and identify the games only. Icons from Dashboard Icons (Apache-2.0).</p>

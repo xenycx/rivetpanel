@@ -53,6 +53,7 @@ const (
 	PermStatusManage     = "status.manage"
 	PermAnalyticsView    = "analytics.view"
 	PermExtensionsManage = "extensions.manage"
+	PermBillingManage    = "billing.manage"
 )
 
 // PermissionInfo describes one permission for the roles editor.
@@ -100,6 +101,7 @@ var Permissions = []PermissionInfo{
 	{PermKBManage, "administration", "Knowledgebase", "Write, publish and delete help articles and categories, and choose whether the help center is public."},
 	{PermStatusManage, "administration", "Status page", "Configure the public status page, its components, incidents and scheduled maintenance."},
 	{PermExtensionsManage, "administration", "Extensions", "Turn installed extensions on and off, change their settings and see their status. Installing extensions, granting their capabilities and trusting publisher keys stay with built-in administrators."},
+	{PermBillingManage, "administration", "Billing", "Plans, payment providers (TBC, Bank of Georgia, bank transfer), every workspace's subscription, invoices, refunds and billing settings."},
 	{PermAnalyticsView, "administration", "Usage analytics", "Panel-wide usage analytics: accounts, apps, resource use, deployments, backups and top consumers (nodes only with Nodes, tickets only with ticket access)."},
 }
 

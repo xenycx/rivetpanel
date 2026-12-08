@@ -150,6 +150,17 @@ on the smallest VPS you have.
   `rivet-agent` connects out over mutual TLS and handles console, files,
   backups, deploys and stats for the apps placed on it.
 
+### 💳 Billing <sub>preview</sub>
+- **Plans per workspace** with a price, a trial and their own allowance;
+  subscriptions renew automatically, retry failed payments and suspend unpaid
+  workspaces (growth is blocked, running apps keep running).
+- Payment providers for **TBC Bank** and **Bank of Georgia** (customers pay on
+  the bank's page, cards are saved for renewals, refunds from the panel) and
+  **bank transfer** with invoices an administrator marks paid. Off until the
+  Billing module is turned on.
+- **Legal pages**: publish a Terms of Service, Privacy Policy and Refund Policy
+  from built-in drafts filled with your business details.
+
 <p align="center">
   <img src="docs/readme/how-it-works.png" alt="How it fits together: one rivetpanel binary drives Docker on this host and on remote nodes" width="100%">
 </p>
@@ -259,6 +270,7 @@ start at [docs/README.md](docs/README.md).
 | [Sign-in](docs/guide/06-teams/03-sign-in.md) | [Websites](docs/guide/04-websites/01-bot-sites.md) | [Diagnostics and footprint](docs/guide/07-operate/12-diagnostics.md) |
 | [Email](docs/guide/07-operate/06-email.md) | [Workspaces](docs/guide/06-teams/01-workspaces.md) · [Roles](docs/guide/06-teams/02-roles-and-permissions.md) | [Implementation status](docs/implementation-status.md) |
 | [Logs and retention](docs/guide/05-observe/06-logs.md) | [Extensions](docs/guide/07-operate/09-extensions.md) · [AI assistant](docs/guide/07-operate/10-ai-assistant.md) | [Changelog](CHANGELOG.md) · [All pages](docs/README.md) |
+| [Billing](docs/guide/08-billing/01-overview.md) | [TBC Bank](docs/guide/08-billing/03-tbc.md) · [Bank of Georgia](docs/guide/08-billing/04-bank-of-georgia.md) | [Paying for a workspace](docs/guide/08-billing/06-paying.md) |
 
 The panel also ships its own guide at `/docs`.
 

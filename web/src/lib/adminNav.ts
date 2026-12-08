@@ -39,6 +39,8 @@ const groups: { label: string; sections: Section[] }[] = [
 		sections: [
 			{ href: '/admin/settings', label: 'Panel settings', icon: 'gear', perms: ['settings.manage', 'ai.manage'] },
 			{ href: '/admin/modules', label: 'Modules', icon: 'layers', perms: ['admin'] },
+			{ href: '/admin/legal', label: 'Legal pages', icon: 'file', perms: ['settings.manage'] },
+			{ href: '/admin/billing', label: 'Billing', icon: 'card', match: '/admin/billing/', perms: ['billing.manage'], feature: 'billing' },
 			{ href: '/admin/extensions', label: 'Extensions', icon: 'package', match: '/admin/extensions/', perms: ['extensions.manage'], feature: 'extensions' },
 			{ href: '/admin/mail', label: 'Announcements', icon: 'send', perms: ['mail.announce'] },
 			{ href: '/support?queue=all', label: 'Support queue', icon: 'lifebuoy', perms: ['tickets.view_all', 'tickets.manage'] },

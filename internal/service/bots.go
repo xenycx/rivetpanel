@@ -41,11 +41,14 @@ type Purger interface {
 
 // BotService implements bot configuration rules and ownership checks.
 type BotService struct {
-	Store        Store
-	Catalog      *runtimes.Catalog
-	Keys         *secrets.Keyring
-	Workspaces   Workspaces
-	Limits       Limits
+	Store      Store
+	Catalog    *runtimes.Catalog
+	Keys       *secrets.Keyring
+	Workspaces Workspaces
+	Limits     Limits
+	// Plans gives the billing plan whose limits apply to a workspace (nil:
+	// billing is off and only workspace and default limits apply).
+	Plans        PlanSource
 	LocalNode    string
 	Now          func() time.Time
 	Notifier     Notifier                                // nil disables lifecycle requests

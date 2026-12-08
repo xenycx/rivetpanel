@@ -188,3 +188,8 @@ const AIProviderKeyName = "bearer"
 
 // GitHubSecretName names a bot's sealed webhook secret.
 const GitHubSecretName = "webhook"
+
+// BillingProviderNS and BillingMethodNS name sealed billing values: a
+// payment provider's secrets and a saved card's provider token.
+func BillingProviderNS(id string) string { return "billing-provider:" + id }
+func BillingMethodNS(id string) string   { return "billing-method:" + id }

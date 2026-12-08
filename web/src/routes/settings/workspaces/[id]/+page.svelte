@@ -184,6 +184,23 @@
 		</SettingsSection>
 	{/if}
 
+	{#if session.features.billing}
+		<SettingsSection title="Plan and billing" description="The plan sets this workspace's allowance. Owners choose the plan, pay invoices and manage saved cards.">
+			<div class="card flex flex-wrap items-center gap-3 p-5">
+				<div class="min-w-0 flex-1">
+					{#if limits?.plan}
+						<p class="font-medium">{limits.plan.name}</p>
+						<p class="text-small {limits.suspended ? 'text-fail' : 'text-muted'}">{limits.suspended ? 'Suspended for an unpaid invoice: nothing new can be added until it is paid.' : limits.plan.status === 'past_due' ? 'A payment is due.' : limits.plan.status === 'trialing' ? 'Free trial' : 'Active'}</p>
+					{:else}
+						<p class="font-medium">No plan</p>
+						<p class="text-small text-muted">The panel's default allowance applies.</p>
+					{/if}
+				</div>
+				<a class="btn {limits?.suspended ? 'btn-primary' : ''}" href="/settings/workspaces/{id}/billing"><Icon name="card" size={14} />{limits?.suspended ? 'Pay now' : 'Open billing'}</a>
+			</div>
+		</SettingsSection>
+	{/if}
+
 	<SettingsSection title="Members" description="Roles apply to every app{session.features.sites ? ' and site' : ''} in the workspace. Sharing a single app (on its Users tab) adds access on top.">
 		<div class="card overflow-hidden">
 			<ul class="divide-y divide-rule-soft">

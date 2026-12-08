@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import LegalLinks from '$lib/components/LegalLinks.svelte';
 
 	// Frame for the signed-out account pages (sign in, registration, password
 	// reset, email confirmation): the product name and one quiet panel.
@@ -12,5 +13,6 @@
 		<div class="mt-4 rounded-card border border-rule-soft bg-panel p-6 sm:p-7">
 			{@render children()}
 		</div>
+		<LegalLinks class="mt-4 justify-center text-small text-muted" />
 	</div>
 </main>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { session } from '$lib/session.svelte';
+	import LegalLinks from '$lib/components/LegalLinks.svelte';
 	// Page frame for pages anonymous visitors can open (help center, status
 	// page). Signed-in accounts already get the panel's own frame, unless
 	// `always` asks for this one.
@@ -20,6 +21,7 @@
 			</div>
 		</header>
 		<main id="main" class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">{@render children()}</main>
+		<footer class="mx-auto max-w-5xl px-4 pb-8 sm:px-6"><LegalLinks class="text-small text-muted" /></footer>
 	</div>
 {:else}
 	{@render children()}

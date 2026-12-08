@@ -62,6 +62,11 @@ func viewsWorkspaces(actor domain.User) bool {
 	return actor.Can(domain.PermWorkspacesView) || managesWorkspaces(actor)
 }
 
+// RequireWorkspaceRole is requireWorkspaceRole for other services (billing).
+func (s *BotService) RequireWorkspaceRole(ctx context.Context, actor domain.User, id, min string) (string, error) {
+	return s.requireWorkspaceRole(ctx, actor, id, min)
+}
+
 // requireWorkspaceRole is workspaceRole plus a minimum role (ErrForbidden below it).
 func (s *BotService) requireWorkspaceRole(ctx context.Context, actor domain.User, id, min string) (string, error) {
 	role, err := s.workspaceRole(ctx, actor, id)

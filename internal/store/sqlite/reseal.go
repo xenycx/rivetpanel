@@ -30,6 +30,8 @@ var sealedSources = []sealedSource{
 	{"env_overrides", "name", "'env'", "name", "secret_cipher", "secret_nonce", "secret_key_id"},
 	{"oidc_providers", "id", "'oidc:' || id", "'client_secret'", "secret_ciphertext", "secret_nonce", "secret_key_id"},
 	{"extension_settings", "extension_id, key", "'ext:' || extension_id", "key", "secret_cipher", "secret_nonce", "secret_key_id"},
+	{"billing_providers", "id", "'billing-provider:' || id", "'secrets'", "secret_cipher", "secret_nonce", "secret_key_id"},
+	{"billing_payment_methods", "id", "'billing-method:' || id", "'token'", "token_cipher", "token_nonce", "token_key_id"},
 }
 
 // Reseal re-encrypts every sealed value through fn, in bounded batches. Each

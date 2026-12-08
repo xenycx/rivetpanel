@@ -77,9 +77,11 @@
 
 	// Pages that work without an account.
 	const PUBLIC = ['/', '/login', '/register', '/reset', '/verify-email', '/welcome', '/setup', '/docs', '/status'];
+	// The legal pages answer anyone (and say so when they are not published).
+	const LEGAL = ['/terms', '/privacy', '/refunds'];
 	// The help center answers anonymous visitors itself (only while the
 	// public help center is on; otherwise it asks them to sign in).
-	const isPublic = (p: string) => PUBLIC.includes(p) || p === '/help' || p.startsWith('/help/') || p.startsWith('/docs/');
+	const isPublic = (p: string) => PUBLIC.includes(p) || LEGAL.includes(p) || p === '/help' || p.startsWith('/help/') || p.startsWith('/docs/');
 
 	onMount(async () => {
 		await loadSession();

@@ -209,6 +209,7 @@ their built-in state, and applies after a restart, which the page offers.
 | Extended identity | Off |
 | Support and content | Off |
 | Extensions | Off |
+| Billing | Off |
 
 ## Prometheus metrics
 

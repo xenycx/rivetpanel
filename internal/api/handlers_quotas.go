@@ -62,19 +62,24 @@ func defaultSources(d service.LimitDefaults) fiber.Map {
 }
 
 // limitSources says where each value of a workspace's allowance comes from:
-// "workspace" (its own allowance), else the default's source ("panel",
-// "env" or "builtin").
-func limitSources(q domain.WorkspaceQuota, d service.LimitDefaults) fiber.Map {
+// "workspace" (its own allowance), "plan" (its billing plan), else the
+// default's source ("panel", "env" or "builtin").
+func limitSources(q domain.WorkspaceQuota, l service.WorkspaceLimits, d service.LimitDefaults) fiber.Map {
 	out := fiber.Map{}
 	for _, f := range []struct {
 		key, setting string
 		own          *int64
-	}{{"apps", service.SetLimitApps, q.MaxApps}, {"bots", service.SetLimitBots, q.MaxBots}, {"games", service.SetLimitGames, q.MaxGames},
-		{"web_apps", service.SetLimitWeb, q.MaxWebApps}, {"sites", service.SetLimitSites, q.MaxSites},
-		{"memory_bytes", service.SetLimitMemory, q.MemoryBytes}, {"nano_cpus", service.SetLimitCPU, q.NanoCPUs}} {
-		if f.own != nil {
+		plan         bool
+	}{{"apps", service.SetLimitApps, q.MaxApps, l.Apps.Plan}, {"bots", service.SetLimitBots, q.MaxBots, l.Bots.Plan},
+		{"games", service.SetLimitGames, q.MaxGames, l.Games.Plan}, {"web_apps", service.SetLimitWeb, q.MaxWebApps, l.Web.Plan},
+		{"sites", service.SetLimitSites, q.MaxSites, l.Sites.Plan}, {"memory_bytes", service.SetLimitMemory, q.MemoryBytes, l.Memory.Plan},
+		{"nano_cpus", service.SetLimitCPU, q.NanoCPUs, l.CPU.Plan}} {
+		switch {
+		case f.own != nil:
 			out[f.key] = "workspace"
-		} else {
+		case f.plan:
+			out[f.key] = "plan"
+		default:
 			out[f.key] = d.Source[f.setting]
 		}
 	}
@@ -87,9 +92,15 @@ func limitSources(q domain.WorkspaceQuota, d service.LimitDefaults) fiber.Map {
 func quotaView(v service.QuotaView) fiber.Map {
 	out := fiber.Map{"workspace": fiber.Map{"id": v.Workspace.ID, "name": v.Workspace.Name, "personal": v.Workspace.Personal},
 		"quota": toQuota(v.Quota), "usage": toUsage(v.Usage), "limits": capacityLimits(v.Limits),
-		"sources": limitSources(v.Quota, v.Defaults), "defaults": defaultLimits(v.Defaults), "default_sources": defaultSources(v.Defaults)}
+		"sources": limitSources(v.Quota, v.Limits, v.Defaults), "defaults": defaultLimits(v.Defaults), "default_sources": defaultSources(v.Defaults)}
 	if v.Quota.UpdatedAtMS != 0 {
 		out["updated_at_ms"] = v.Quota.UpdatedAtMS
+	}
+	if v.Plan != nil {
+		out["plan"] = fiber.Map{"id": v.Plan.ID, "name": v.Plan.Name, "status": v.PlanStatus}
+	}
+	if v.Limits.Suspended {
+		out["suspended"] = true
 	}
 	return out
 }

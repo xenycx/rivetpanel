@@ -40,6 +40,7 @@ var catalog = []Descriptor{
 	{Key: "identity", Label: "Extended identity", Description: "Passkeys, OpenID Connect sign-in, email verification and custom roles.", State: Off},
 	{Key: "support", Label: "Support and content", Description: "Tickets, knowledgebase and status pages.", State: Off},
 	{Key: "extensions", Label: "Extensions", Description: "Signed, capability-scoped extension bundles.", State: Off},
+	{Key: "billing", Label: "Billing", Description: "Plans per workspace, subscriptions, invoices and payments through TBC Bank, Bank of Georgia or bank transfer.", State: Off},
 }
 
 // Default returns an independent copy of the built-in catalog.

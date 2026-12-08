@@ -95,6 +95,18 @@ Install, configure, secure, back up and extend a RivetPanel installation.
 - [AI assistant](guide/07-operate/10-ai-assistant.md): Tell one private chat what you want and it does it with your permissions: deploy any repository, image or app, set variables, change settings, fix crashes and set up the panel.
 - [Automation API](guide/07-operate/11-automation-api.md): Let scripts and CI pipelines check, restart, deploy and back up your bots with scoped tokens that never outrank you.
 - [Diagnostics and footprint](guide/07-operate/12-diagnostics.md) (administrators): Check the installation's health from the browser or the shell, and know how much memory the panel itself uses.
+- [Legal pages](guide/07-operate/13-legal-pages.md) (administrators): Publish a Terms of Service, Privacy Policy and Refund Policy for your panel from built-in drafts, filled with your business details.
+
+## Billing
+
+Plans, subscriptions and invoices, paid through TBC Bank, Bank of Georgia or bank transfer.
+
+- [How billing works](guide/08-billing/01-overview.md) (administrators): Turn on billing, understand how plans, subscriptions, invoices and payments fit together, and know what the panel enforces when a workspace does not pay.
+- [Plans](guide/08-billing/02-plans.md) (administrators): Create the plans workspace owners choose from, decide what each one allows, and put a workspace on a plan by hand.
+- [TBC Bank](guide/08-billing/03-tbc.md) (administrators): Become a TBC Bank online merchant, get the three credentials the panel needs, connect them, and take card payments with automatic renewals.
+- [Bank of Georgia](guide/08-billing/04-bank-of-georgia.md) (administrators): Register for Bank of Georgia online payments, connect the Client ID and secret, and take card payments with signed callbacks and automatic renewals.
+- [Bank transfer and test payments](guide/08-billing/05-bank-transfer-and-testing.md) (administrators): Let workspaces pay invoices by bank transfer, and try the whole billing cycle in development mode without a bank.
+- [Paying for a workspace](guide/08-billing/06-paying.md): Choose a plan for your workspace, pay and keep a card for renewals, and know what happens when a payment fails.
 
 ## Project
 

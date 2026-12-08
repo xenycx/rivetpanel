@@ -524,7 +524,11 @@ export type WorkspaceQuotaView = {
 	/** Administrator view only. */
 	defaults?: LimitDefaults;
 	/** Where each allowance value comes from. */
-	sources?: Partial<Record<keyof QuotaLimits, 'builtin' | 'env' | 'panel' | 'workspace'>>;
+	sources?: Partial<Record<keyof QuotaLimits, 'builtin' | 'env' | 'panel' | 'workspace' | 'plan'>>;
+	/** The workspace's billing plan, when it has one. */
+	plan?: { id: string; name: string; status: string };
+	/** The plan is suspended for an unpaid invoice: nothing may grow. */
+	suspended?: boolean;
 	/** Administrator view only: where each default allowance value comes from. */
 	default_sources?: Partial<Record<keyof LimitDefaults, 'builtin' | 'env' | 'panel'>>;
 	/** No longer sent: exemption belongs to the acting account (Capacity.exempt), never to a workspace. */

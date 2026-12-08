@@ -11,13 +11,14 @@ import { fmtBytes, fmtCpu } from '$lib/api/client';
 import type { QuotaLimits, WorkspaceQuota } from '$lib/api/types';
 
 /** Where an allowance value comes from. */
-export type LimitSource = 'builtin' | 'env' | 'panel' | 'workspace';
+export type LimitSource = 'builtin' | 'env' | 'panel' | 'workspace' | 'plan';
 
 export const sourceText: Record<LimitSource, string> = {
 	builtin: 'Built-in',
 	env: 'Environment',
 	panel: 'Panel default',
-	workspace: 'This workspace'
+	workspace: 'This workspace',
+	plan: 'Billing plan'
 };
 
 /** The one wording for an unlimited value. */

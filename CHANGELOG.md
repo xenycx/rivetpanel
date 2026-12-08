@@ -6,6 +6,55 @@ authoritative current version.
 
 ## Unreleased
 
+## 1.24.0 - 2026-12-09
+
+### Added
+
+- **Billing (module, Off by default).** Administrators create plans with a
+  price (GEL, USD or EUR), a monthly or yearly interval, an optional trial and
+  their own workspace allowance; workspace owners choose a plan, pay and
+  manage saved cards on the workspace's new **Billing** page. Subscriptions
+  renew every period, retry failed renewals on a configurable schedule (1, 3
+  and 7 days by default) and are then suspended. Invoices are numbered per
+  year, keep the seller and buyer details they were issued with and have a
+  printable page.
+- **Payment provider extensions for TBC Bank and Bank of Georgia**, set up in
+  **Administration → Billing → Payment providers** with a connection test and
+  a callback address to give the bank. Customers pay on the bank's page; the
+  panel keeps only the bank's encrypted card reference. Both support automatic
+  renewals and full or partial refunds. A **Bank transfer** provider issues
+  invoices an administrator marks paid, and a development-only **Test
+  payments** provider tries the whole cycle without a bank.
+- **Detailed guides** under **Billing** in the documentation: how billing
+  works, plans, becoming a TBC Bank or Bank of Georgia merchant and
+  connecting it, bank transfer and testing, and paying for a workspace.
+- New permission **Manage billing** (`billing.manage`) and notification
+  category **Billing**.
+- **Legal pages: Terms of Service, Privacy Policy and Refund Policy** at
+  `/terms`, `/privacy` and `/refunds`, edited and published from
+  **Administration → Legal pages**. Built-in drafts describe how the panel's
+  plans, renewals, cancellation and refunds work and are filled with the
+  business details you enter (shared with the invoice seller). Once
+  published they are linked from the landing page, the sign-in and sign-up
+  pages, the help center and each workspace's Billing page. They stay off
+  until an administrator publishes them.
+
+### Changed
+
+- A workspace's allowance now resolves from its own allowance, then its
+  billing plan, then the panel default; the usage view labels plan limits
+  **Billing plan**.
+
+### Security
+
+- Payment provider secrets and saved-card references are encrypted with the
+  panel's key and re-encrypted on key rotation. Bank callbacks are never
+  trusted for the result: the panel asks the bank for each payment's status.
+  TBC callbacks are accepted only from TBC's published addresses and Bank of
+  Georgia callbacks must carry a valid RSA signature. A reported amount or
+  currency that does not match the invoice marks the payment for manual
+  checking instead of paid.
+
 ## 1.23.1 - 2026-12-08
 
 ### Fixed

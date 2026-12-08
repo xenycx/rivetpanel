@@ -48,16 +48,43 @@ var LimitSettingKeys = []string{SetLimitApps, SetLimitBots, SetLimitGames, SetLi
 type workspaceLimit struct {
 	Max   int64
 	Quota bool // set by the workspace's own limits, not the panel default
+	Plan  bool // set by the workspace's billing plan
 }
 
-func limitOf(q *int64, def int64) workspaceLimit {
+// limitOf resolves one limit: the workspace's own allowance, else its
+// billing plan's, else the panel default.
+func limitOf(q, plan *int64, def int64) workspaceLimit {
 	switch {
 	case q != nil:
 		return workspaceLimit{Max: *q, Quota: true}
+	case plan != nil:
+		return workspaceLimit{Max: *plan, Plan: true}
 	case def >= 0:
 		return workspaceLimit{Max: def}
 	}
 	return workspaceLimit{Max: -1}
+}
+
+// PlanSource reads the billing plan of a workspace and its subscription's
+// state (ErrNotFound: no live subscription).
+type PlanSource interface {
+	WorkspacePlan(ctx context.Context, workspaceID string) (domain.Plan, string, error)
+}
+
+// workspacePlan returns the plan whose limits apply to w (nil: none) and
+// whether its subscription is suspended for an unpaid invoice.
+func (s *BotService) workspacePlan(ctx context.Context, w domain.Workspace) (*domain.Plan, string, error) {
+	if s.Plans == nil {
+		return nil, "", nil
+	}
+	p, status, err := s.Plans.WorkspacePlan(ctx, w.ID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return &p, status, nil
 }
 
 // over reports whether growing by added to after breaks the limit.
@@ -70,11 +97,17 @@ type WorkspaceLimits struct {
 	Name                                       string // the workspace's, for messages
 	Apps, Bots, Games, Web, Sites, Memory, CPU workspaceLimit
 	Exempt                                     bool // the actor is a built-in administrator; nothing refuses them
+	// Suspended: the workspace's plan is suspended for an unpaid invoice and
+	// nothing may grow until it is paid.
+	Suspended bool
 }
 
 func (l WorkspaceLimits) unlimited() bool {
 	if l.Exempt {
 		return true
+	}
+	if l.Suspended {
+		return false
 	}
 	for _, x := range []workspaceLimit{l.Apps, l.Bots, l.Games, l.Web, l.Sites, l.Memory, l.CPU} {
 		if x.Max >= 0 {
@@ -154,15 +187,24 @@ func (s *BotService) resolveLimits(ctx context.Context, w domain.Workspace) (Wor
 	if err != nil {
 		return WorkspaceLimits{}, err
 	}
+	plan, status, err := s.workspacePlan(ctx, w)
+	if err != nil {
+		return WorkspaceLimits{}, err
+	}
+	var pl domain.WorkspaceQuota
+	if plan != nil && status != domain.SubSuspended {
+		pl = plan.Limits
+	}
 	return WorkspaceLimits{
-		Name:   w.Name,
-		Apps:   limitOf(q.MaxApps, d.Apps),
-		Bots:   limitOf(q.MaxBots, d.Bots),
-		Games:  limitOf(q.MaxGames, d.Games),
-		Web:    limitOf(q.MaxWebApps, d.Web),
-		Sites:  limitOf(q.MaxSites, d.Sites),
-		Memory: limitOf(q.MemoryBytes, d.Memory),
-		CPU:    limitOf(q.NanoCPUs, d.CPU),
+		Name:      w.Name,
+		Apps:      limitOf(q.MaxApps, pl.MaxApps, d.Apps),
+		Bots:      limitOf(q.MaxBots, pl.MaxBots, d.Bots),
+		Games:     limitOf(q.MaxGames, pl.MaxGames, d.Games),
+		Web:       limitOf(q.MaxWebApps, pl.MaxWebApps, d.Web),
+		Sites:     limitOf(q.MaxSites, pl.MaxSites, d.Sites),
+		Memory:    limitOf(q.MemoryBytes, pl.MemoryBytes, d.Memory),
+		CPU:       limitOf(q.NanoCPUs, pl.NanoCPUs, d.CPU),
+		Suspended: plan != nil && status == domain.SubSuspended,
 	}, nil
 }
 
@@ -187,6 +229,9 @@ func (l WorkspaceLimits) allows(after, added domain.WorkspaceUsage) error {
 		return nil
 	}
 	ws := fmt.Sprintf("the workspace %q", l.Name)
+	if l.Suspended && (added.Apps > 0 || added.Sites > 0 || added.Memory > 0 || added.CPU > 0) {
+		return domain.Invalid(fmt.Sprintf("%s has a suspended plan with an unpaid invoice; its owner pays it on the workspace's Billing page, then it can grow again", ws))
+	}
 	for _, c := range []struct {
 		lim          workspaceLimit
 		after, added int64
@@ -321,11 +366,13 @@ type QuotaInput struct {
 // apply (its own or the panel default; Max < 0 = unlimited). It is a read
 // view: it never reports anyone exempt.
 type QuotaView struct {
-	Workspace domain.Workspace
-	Quota     domain.WorkspaceQuota
-	Usage     domain.WorkspaceUsage
-	Limits    WorkspaceLimits
-	Defaults  LimitDefaults
+	Workspace  domain.Workspace
+	Quota      domain.WorkspaceQuota
+	Usage      domain.WorkspaceUsage
+	Limits     WorkspaceLimits
+	Defaults   LimitDefaults
+	Plan       *domain.Plan // the billing plan, when the workspace has one
+	PlanStatus string       // its subscription's state
 }
 
 func (s *BotService) quotaView(ctx context.Context, w domain.Workspace) (QuotaView, error) {
@@ -339,6 +386,9 @@ func (s *BotService) quotaView(ctx context.Context, w domain.Workspace) (QuotaVi
 		return QuotaView{}, err
 	}
 	if v.Limits, err = s.resolveLimits(ctx, w); err != nil {
+		return QuotaView{}, err
+	}
+	if v.Plan, v.PlanStatus, err = s.workspacePlan(ctx, w); err != nil {
 		return QuotaView{}, err
 	}
 	v.Defaults, err = s.LimitDefaults(ctx)

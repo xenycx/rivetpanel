@@ -847,6 +847,14 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 			return fmt.Errorf("game server blueprints: %w", err)
 		}
 	}
+	var billingSvc *service.BillingService
+	if cfg.Modules.Enabled("billing") {
+		billingSvc = &service.BillingService{Store: db, Keys: keys, Bots: botSvc, Notices: notices, Audit: audit,
+			PublicURL: oauthSvc.CurrentPublicURL, Dev: !cfg.Production, Log: log}
+		// A workspace's plan sets its limits (below its own allowance).
+		botSvc.Plans = db
+		go billingSvc.Run(ctx)
+	}
 	var extSvc *service.ExtensionService
 	if cfg.Modules.Enabled("extensions") {
 		extSvc = &service.ExtensionService{Store: db, Keys: keys, Bots: botSvc, Deploy: deploySvc, Notices: notices, Audit: audit,
@@ -1027,7 +1035,7 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 		Catalog: catalog, SecureCookies: cfg.Production, ProxyHeader: cfg.ProxyHeader, MetricsToken: cfg.MetricsToken, Modules: cfg.Modules, Checks: checks, Nodes: db, Files: wsm, MaxUpload: cfg.MaxUploadBytes,
 		Console: consoleSvc, BaseCtx: ctx, RunnerReady: runnerReady, Ops: ops, Audit: audit, Schedules: scheduler,
 		MFA: mfaSvc, Tokens: &service.TokenService{Store: db, Bots: botSvc}, Clients: &service.APIClientService{Store: db, Bots: botSvc}, Passkeys: &service.PasskeyService{Store: db, Auth: authSvc, MFA: mfaSvc, PublicURL: oauthSvc.CurrentPublicURL}, OIDC: &service.OIDCService{Store: db, Auth: authSvc, Keys: keys, PublicURL: oauthSvc.CurrentPublicURL, States: oauthSvc.States, Log: log}, Enrollment: enrollmentSvc, AgentControl: agentControl, GameAddress: gameAddress, Games: gameSvc, Containers: containerSvc, Router: router, Health: health,
-		Settings: settingsSvc, Notifications: notices, Tickets: tickets, KB: kbSvc, Status: statusSvc, Usage: usageSvc, Mail: mailSvc, Resets: resetSvc, Verify: verifySvc, MailPrefs: db, Sites: sitesSvc, AI: aiSvc, Extensions: extSvc, Env: envSvc, Host: monitor, Metrics: metricsSvc, Logs: logs, LogArchive: logArchive, SetupCodeFile: setupCodeFile, OnSetupDone: func() { _ = os.Remove(setupCodeFile) }})
+		Settings: settingsSvc, Notifications: notices, Tickets: tickets, Billing: billingSvc, Legal: &service.LegalService{Store: db, PublicURL: oauthSvc.CurrentPublicURL}, KB: kbSvc, Status: statusSvc, Usage: usageSvc, Mail: mailSvc, Resets: resetSvc, Verify: verifySvc, MailPrefs: db, Sites: sitesSvc, AI: aiSvc, Extensions: extSvc, Env: envSvc, Host: monitor, Metrics: metricsSvc, Logs: logs, LogArchive: logArchive, SetupCodeFile: setupCodeFile, OnSetupDone: func() { _ = os.Remove(setupCodeFile) }})
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return err
