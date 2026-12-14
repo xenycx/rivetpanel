@@ -51,6 +51,16 @@ authoritative current version.
   - Goal: one screen and one API call — "deploy this image or binary, at
     this domain, with Postgres" — without making anything public.
 
+## 1.26.2 - 2026-12-15
+
+### Changed
+
+- **Host files** updates live: the open folder is re-read every few seconds
+  and when you return to the tab, so files added or removed on the server (by
+  an app, a shell or the AI assistant) appear without reloading. Deleting,
+  renaming and creating folders update the view in place, keeping your
+  selection, measured sizes and the open file. The **Refresh** button is gone.
+
 ## 1.26.1 - 2026-12-15
 
 ### Changed

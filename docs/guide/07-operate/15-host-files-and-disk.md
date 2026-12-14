@@ -51,7 +51,8 @@ unused images** runs the cleanup now; it needs the `host.files` permission.
 **Administration → Host files** opens every file on the machine that runs the
 panel as folders and file icons (or a list; the choice is remembered per
 browser). Click selects, a double-click opens; Enter, Backspace (up), F2
-(rename) and Delete work as keys. Browse folders, measure folder sizes, view and edit text files (up to
+(rename) and Delete work as keys. The view updates on its own every few
+seconds, so changes made on the server show without reloading. Browse folders, measure folder sizes, view and edit text files (up to
 1 MiB), download any file, create folders, rename or move, and delete. It
 needs the `host.files` permission. [enforced: panel]
 

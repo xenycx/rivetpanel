@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, fmtBytes, upload } from '$lib/api/client';
@@ -73,7 +74,44 @@
 		}
 	}
 	$effect(() => {
-		void load(cwd);
+		const p = cwd;
+		untrack(() => void load(p));
+	});
+
+	// Live: the folder is re-read quietly every few seconds (and when the tab
+	// comes back), keeping the selection, measured sizes and the open file.
+	const LIVE_MS = 3000;
+	let syncing = false;
+	async function sync() {
+		const p = cwd;
+		if (syncing || loading || err || document.hidden) return;
+		syncing = true;
+		try {
+			const r = await api<{ entries: Entry[]; more: boolean }>('GET', `/admin/host-files?path=${q(p)}`);
+			if (p !== cwd || loading) return;
+			const old = new Map(entries.map((e) => [e.path, e]));
+			entries = r.entries.map((e) => {
+				const o = old.get(e.path);
+				return sized && o && e.type === 'dir' ? { ...e, size: o.size, skipped: o.skipped } : e;
+			});
+			more = r.more;
+			if (selected && !entries.some((e) => e.path === selected)) selected = null;
+		} catch {
+			/* the next tick tries again */
+		} finally {
+			syncing = false;
+		}
+	}
+	$effect(() => {
+		const t = setInterval(sync, LIVE_MS);
+		const now = () => void sync();
+		document.addEventListener('visibilitychange', now);
+		window.addEventListener('focus', now);
+		return () => {
+			clearInterval(t);
+			document.removeEventListener('visibilitychange', now);
+			window.removeEventListener('focus', now);
+		};
 	});
 
 	async function sizes() {
@@ -131,7 +169,10 @@
 		try {
 			const r = await api<{ freed_bytes: number }>('DELETE', `/admin/host-files?path=${q(e.path)}`);
 			toast(`Deleted ${e.name} (${fmtBytes(r.freed_bytes)} freed)`);
-			await load(cwd);
+			entries = entries.filter((x) => x.path !== e.path);
+			if (selected === e.path) selected = null;
+			if (open?.path === e.path) open = null;
+			void sync();
 		} catch (x) {
 			toast((x as Error).message, 'fail');
 		}
@@ -142,7 +183,8 @@
 		if (!to || to === e.path) return;
 		try {
 			await api('POST', '/admin/host-files/rename', { from: e.path, to });
-			await load(cwd);
+			if (selected === e.path) selected = to;
+			await sync();
 		} catch (x) {
 			toast((x as Error).message, 'fail');
 		}
@@ -153,7 +195,8 @@
 		if (!name) return;
 		try {
 			await api('POST', '/admin/host-files/mkdir', { path: join(cwd, name) });
-			await load(cwd);
+			selected = join(cwd, name);
+			await sync();
 		} catch (x) {
 			toast((x as Error).message, 'fail');
 		}
@@ -241,7 +284,6 @@
 	<div class="flex flex-wrap items-center gap-2 border-b border-rule-soft px-3 py-2">
 		<button class="btn btn-sm" onclick={sizes} disabled={scanning || loading}>{scanning ? 'Measuring…' : 'Show folder sizes'}</button>
 		<button class="btn btn-sm" onclick={mkdir}><Icon name="plus" />New folder</button>
-		<button class="btn btn-sm btn-quiet" onclick={() => load(cwd)}><Icon name="restart" />Refresh</button>
 		{#if current}
 			<span class="mx-1 h-5 w-px bg-rule-soft" aria-hidden="true"></span>
 			<span class="max-w-48 truncate text-small font-medium" title={current.path}>{current.name}</span>
@@ -254,7 +296,8 @@
 				<span class="flex items-center gap-1 text-small text-muted"><Icon name="lock" />Protected</span>
 			{/if}
 		{/if}
-		<span class="ml-auto text-small text-muted">
+		<span class="ml-auto flex items-center gap-1.5 text-small text-muted" title="Updates on its own every few seconds">
+			<span class="size-1.5 rounded-pill bg-run" aria-hidden="true"></span>Live ·
 			{entries.length.toLocaleString()} item{entries.length === 1 ? '' : 's'}{#if sized} · {fmtBytes(total)}{partial ? ' or more' : ''}{/if}
 		</span>
 	</div>
