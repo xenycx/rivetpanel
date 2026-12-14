@@ -144,3 +144,27 @@ func TestDeleteInsideForeignMountBlocked(t *testing.T) {
 		t.Fatal("deleted a file inside a running container's mount")
 	}
 }
+
+func TestListCountsItemsAndFollowsFolderLinks(t *testing.T) {
+	fs, dir := setup(t)
+	if err := os.Symlink("var", filepath.Join(dir, "varlink")); err != nil {
+		t.Fatal(err)
+	}
+	list, _, err := fs.List("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Entry{}
+	for _, e := range list {
+		got[e.Name] = e
+	}
+	if got["home"].Items != 1 || got["var"].Items != 1 {
+		t.Fatalf("items: home %d var %d", got["home"].Items, got["var"].Items)
+	}
+	if l := got["varlink"]; !l.LinkDir || l.Items != 1 {
+		t.Fatalf("folder link: %+v", l)
+	}
+	if list[len(list)-1].Type == "dir" {
+		t.Fatal("folders are not listed first")
+	}
+}

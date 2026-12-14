@@ -16,8 +16,8 @@ var hostToolNames = map[string]bool{"host_disk_usage": true, "host_largest_files
 func hostTools() []operator.Tool {
 	p := map[string]any{"type": "string", "description": "Absolute host path, for example / or /var/log (default /)"}
 	return []operator.Tool{
-		toolSchema("host_disk_usage", "Free up space on the panel's host: list a host folder's entries with the space each takes (folders scanned on their own file system), largest first. Start at / and drill into the biggest folders. Administrators with host file access only; needs the host file system mounted.",
-			map[string]any{"path": p}),
+		toolSchema("host_disk_usage", "Free up space on the panel's host: list host folders' entries with the space each takes (folders scanned on their own file system), largest first, plus the disk's used and free space. Pass several folders at once in paths to drill down in one call. Administrators with host file access only; needs the host file system mounted.",
+			map[string]any{"path": p, "paths": map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "string"}, "description": "Several folders to measure in one call"}}),
 		toolSchema("host_largest_files", "List the largest files under a host folder (default 30).",
 			map[string]any{"path": p, "limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100}}),
 		toolSchema("docker_disk_usage", "Docker's disk use on the panel's host: images, containers, volumes and build cache, with what removing unused ones would free (an estimate).", map[string]any{}),
@@ -65,28 +65,45 @@ func (s *AIService) hostTool(ctx context.Context, actor domain.User, run *domain
 	fs := h.Files
 	switch call.Name {
 	case "host_disk_usage":
-		entries, total, partial, err := fs.Usage(ctx, a.str("path"))
-		if err != nil {
-			return "", false, err
+		paths := a.strs("paths")
+		if len(paths) == 0 {
+			paths = []string{a.str("path")}
+		}
+		if len(paths) > 8 {
+			paths = paths[:8]
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "Total %s", humanBytes(total))
-		if partial {
-			b.WriteString(" (the scan ran out of time; sizes are lower bounds)")
+		if total, free, err := fs.Disk(paths[0]); err == nil && total > 0 {
+			fmt.Fprintf(&b, "Disk: %s used of %s, %s free\n\n", humanBytes(int64(total-free)), humanBytes(int64(total)), humanBytes(int64(free)))
 		}
-		b.WriteString("\n")
-		for i, e := range entries {
-			if i == 60 {
-				fmt.Fprintf(&b, "... %d more\n", len(entries)-60)
-				break
+		for _, p := range paths {
+			entries, total, partial, err := fs.Usage(ctx, p)
+			if err != nil {
+				fmt.Fprintf(&b, "%s: %v\n\n", p, err)
+				continue
 			}
-			note := ""
-			if e.Skipped {
-				note = " (system, not scanned)"
-			} else if e.Protected {
-				note = " (protected)"
+			if p == "" {
+				p = "/"
 			}
-			fmt.Fprintf(&b, "%10s  %-7s %s%s\n", humanBytes(e.Size), e.Type, e.Path, note)
+			fmt.Fprintf(&b, "%s — total %s", p, humanBytes(total))
+			if partial {
+				b.WriteString(" (the scan ran out of time; sizes are lower bounds)")
+			}
+			b.WriteString("\n")
+			for i, e := range entries {
+				if i == 40 {
+					fmt.Fprintf(&b, "... %d more\n", len(entries)-40)
+					break
+				}
+				note := ""
+				if e.Skipped {
+					note = " (system, not scanned)"
+				} else if e.Protected {
+					note = " (protected)"
+				}
+				fmt.Fprintf(&b, "%10s  %-7s %s%s\n", humanBytes(e.Size), e.Type, e.Path, note)
+			}
+			b.WriteString("\n")
 		}
 		return b.String(), false, nil
 	case "host_largest_files":

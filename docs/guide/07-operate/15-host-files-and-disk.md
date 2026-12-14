@@ -49,7 +49,9 @@ unused images** runs the cleanup now; it needs the `host.files` permission.
 ## Host file manager
 
 **Administration → Host files** opens every file on the machine that runs the
-panel: browse folders, measure folder sizes, view and edit text files (up to
+panel as folders and file icons (or a list; the choice is remembered per
+browser). Click selects, a double-click opens; Enter, Backspace (up), F2
+(rename) and Delete work as keys. Browse folders, measure folder sizes, view and edit text files (up to
 1 MiB), download any file, create folders, rename or move, and delete. It
 needs the `host.files` permission. [enforced: panel]
 
@@ -99,11 +101,15 @@ tools are:
 
 | Tool | Does |
 | --- | --- |
-| `host_disk_usage` | A folder's entries with the space each takes, largest first |
+| `host_disk_usage` | Folders' entries with the space each takes, largest first, and the disk's free space; up to 8 folders per call |
 | `host_largest_files` | The largest files under a folder |
 | `docker_disk_usage` | Docker's images, containers, volumes and build cache |
 | `docker_cleanup` | The image cleanup above |
 | `host_delete` | Deletes up to 20 paths |
+
+It answers with an interactive card: disk and Docker figures, a table of what
+can go and why, and checkboxes to pick what to delete. **Delete selected**
+sends your choice back, and the deletion still asks for approval.
 
 The assistant sees paths and sizes only, never file contents, so no host file
 is sent to the AI provider. `docker_cleanup` and `host_delete` always ask you

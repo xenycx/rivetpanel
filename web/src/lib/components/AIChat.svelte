@@ -164,6 +164,21 @@
 		return `${live(r) ? 'Working' : 'Worked'} · ${n} step${n === 1 ? '' : 's'}${t ? ` · ${t.toLocaleString()} tokens` : ''}`;
 	};
 	const pending = (r: RunBlock) => r.steps.filter((s) => s.approval || s.secure);
+	// Steps in a row with the same tool read as one line ("host disk usage ×12").
+	type StepGroup = { key: string; steps: Step[]; last: Step };
+	function grouped(steps: Step[]): StepGroup[] {
+		const out: StepGroup[] = [];
+		for (const st of steps) {
+			const g = out[out.length - 1];
+			if (g && g.last.name === st.name && !bad(g.last) && !bad(st)) {
+				g.steps.push(st);
+				g.last = st;
+			} else out.push({ key: st.id, steps: [st], last: st });
+		}
+		return out;
+	}
+	// Runs whose full step history is open (otherwise one line shows what is happening now).
+	let history = $state<Record<string, boolean>>({});
 	// Links to what a run created: the app's page and its public address.
 	const DEPLOYS = new Set(['deploy_github', 'deploy_site', 'deploy_image', 'install_app_template']);
 	function made(r: RunBlock): { href: string; label: string; external: boolean }[] {
@@ -282,8 +297,28 @@
 	</section>
 {/snippet}
 
+{#snippet stepLine(g: StepGroup)}
+	{@const s = g.last}
+	<li>
+		<details class="group/step">
+			<summary class="flex cursor-pointer items-center gap-2 py-0.5 text-small select-none {s.output || s.args ? '' : 'pointer-events-none'}">
+				{#if done(s)}<Icon name="check" size={13} class="text-run" />
+				{:else if bad(s)}<Icon name="alert" size={13} class="text-fail" />
+				{:else if s.status === 'waiting'}<Icon name="clock" size={13} class="text-warn" />
+				{:else}<span class="mx-[3px] size-2 shrink-0 animate-pulse rounded-pill bg-action" aria-hidden="true"></span>{/if}
+				<span class="min-w-0 flex-1 truncate {bad(s) ? 'text-fail' : ''}" title={label(s)}>{label(s)}</span>
+				{#if g.steps.length > 1}<span class="rounded-pill bg-paper-2 px-1.5 font-mono text-[.68rem] text-muted" title="{g.steps.length} calls in a row">×{g.steps.length}</span>{/if}
+				{#if s.duration}<span class="font-mono text-[.68rem] text-muted">{s.duration < 1000 ? `${s.duration} ms` : `${(s.duration / 1000).toFixed(1)} s`}</span>{/if}
+			</summary>
+			{#if s.output}<pre class="mt-1 mb-1 max-h-48 overflow-auto rounded-control bg-term p-2 font-mono text-[.7rem] leading-snug whitespace-pre-wrap text-term-ink">{s.exit != null ? `exit ${s.exit}\n` : ''}{s.output}</pre>{/if}
+		</details>
+	</li>
+{/snippet}
+
 {#snippet runBlock(r: RunBlock)}
 	{@const steps = r.steps.filter((s) => s.name !== 'auto_repair_envelope')}
+	{@const groups = grouped(steps)}
+	{@const failed = steps.filter(bad).length}
 	<div class="space-y-2">
 		{#if steps.length || live(r)}
 			<details class="group rounded-tile border border-rule-soft bg-paper-2/40" open={live(r) || undefined}>
@@ -293,22 +328,18 @@
 					<Icon name="chevronDown" size={13} class="transition-transform group-open:rotate-180" />
 				</summary>
 				<ul class="space-y-0.5 border-t border-rule-soft px-2.5 py-1.5">
-					{#each steps as s (s.id)}
-						<li>
-							<details class="group/step">
-								<summary class="flex cursor-pointer items-center gap-2 py-0.5 text-small select-none {s.output || s.args ? '' : 'pointer-events-none'}">
-									{#if done(s)}<Icon name="check" size={13} class="text-run" />
-									{:else if bad(s)}<Icon name="alert" size={13} class="text-fail" />
-									{:else if s.status === 'waiting'}<Icon name="clock" size={13} class="text-warn" />
-									{:else}<span class="mx-[3px] size-2 shrink-0 animate-pulse rounded-pill bg-action" aria-hidden="true"></span>{/if}
-									<span class="min-w-0 flex-1 truncate {bad(s) ? 'text-fail' : ''}" title={label(s)}>{label(s)}</span>
-									{#if s.duration}<span class="font-mono text-[.68rem] text-muted">{s.duration < 1000 ? `${s.duration} ms` : `${(s.duration / 1000).toFixed(1)} s`}</span>{/if}
-								</summary>
-								{#if s.output}<pre class="mt-1 mb-1 max-h-48 overflow-auto rounded-control bg-term p-2 font-mono text-[.7rem] leading-snug whitespace-pre-wrap text-term-ink">{s.exit != null ? `exit ${s.exit}\n` : ''}{s.output}</pre>{/if}
-							</details>
-						</li>
-					{/each}
+					{#if history[r.id]}
+						{#each groups as g (g.key)}{@render stepLine(g)}{/each}
+					{:else if groups.length}
+						{@render stepLine(groups[groups.length - 1])}
+					{/if}
 					{#if live(r) && r.note}<li class="pt-1 text-[.72rem] text-muted italic">{r.note.length > 140 ? r.note.slice(0, 140) + '…' : r.note}</li>{/if}
+					{#if steps.length > 1}
+						<li class="flex items-center gap-2 pt-0.5 text-[.72rem] text-muted">
+							<button class="link" onclick={() => (history[r.id] = !history[r.id])}>{history[r.id] ? 'Show only the latest step' : `Show all ${steps.length} steps`}</button>
+							{#if failed && !history[r.id]}<span class="text-fail">{failed} failed</span>{/if}
+						</li>
+					{/if}
 				</ul>
 			</details>
 		{/if}

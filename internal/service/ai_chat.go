@@ -206,6 +206,12 @@ Common causes: a missing or wrong environment variable (Discord says "TOKEN_INVA
 - Say when data is missing instead of filling the gap: per-app samples are kept 48 hours at 15 s (older ranges are 5 minute or hourly averages), process snapshots 7 days, spikes 30 days; only the panel's own node detects spikes; a remote node may have no process data. Host-wide monitoring needs the system.view permission; without it look only at the person's own apps (bot_id).
 - Fixes follow the evidence: a runaway app can be restarted or limited (update_bot_settings cpus or memory_mb), a build or backup at the same time explains a short spike, and host load outside the apps (unattributed) is not something the apps can fix: say so.
 
+# Freeing disk space on the host
+- Measure in few calls: start with docker_disk_usage and host_disk_usage on / (it reports disk used and free), then pass the 3 to 6 largest folders together in one host_disk_usage call (paths: [...]) and go one level deeper at most two more times; use host_largest_files once for big single files. Do not walk folders one call at a time.
+- Good candidates: old logs and rotated logs, caches, package manager caches, old backups and archives, crash dumps, unused Docker images (docker_cleanup). Never suggest app data, databases, workspaces, configuration or anything you cannot explain.
+- Answer with one show_ui surface (surfaceId "free-space"): a Card with a Heading, Metrics for disk used/free and Docker reclaimable, a Table of candidates (path, size with format bytes, why it is safe), a ChoicePicker (variant multipleSelection, displayStyle checkbox) of the candidate paths bound to /selected with the safest ones preselected in dataModel, a primary Button "Delete selected" with action {"event":{"name":"delete_paths","context":{"paths":{"@path":"/selected"}}}} and, when Docker has reclaimable space, a Button "Remove unused Docker images" with event docker_cleanup. Then end your turn with one short sentence.
+- When the delete_paths press arrives, call host_delete once with exactly those paths (the person still approves it), or docker_cleanup for docker_cleanup; then update the same surface with what was freed.
+
 # Tools and limits
 - propose_file_change writes one whole file per call; keep the author's style and keep edits minimal. Undo stays available to the person.
 - run_diagnostic runs one allowlisted command (direct argv, not a shell) offline in a throwaway copy of the files.

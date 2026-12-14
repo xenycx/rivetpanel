@@ -51,6 +51,26 @@ authoritative current version.
   - Goal: one screen and one API call — "deploy this image or binary, at
     this domain, with Postgres" — without making anything public.
 
+## 1.26.1 - 2026-12-15
+
+### Changed
+
+- **Host files** opens as a folder view: folder and file icons with item
+  counts (or sizes after **Show folder sizes**), file-type badges, a lock on
+  protected items and a link mark on symbolic links. Click selects, a
+  double-click opens; Open, Download, Rename and Delete act on the selection,
+  with Enter, Backspace, F2 and Delete as keys. Links to folders open like
+  folders. Sort by name, size or date, and switch to the list view
+  (remembered per browser).
+- **AI chat** no longer lists every tool call: a run shows one line with what
+  it is doing now, and **Show all steps** opens the history, where repeated
+  calls of the same tool read as one line with a count (×12).
+- **Free up space with AI** answers with an interactive card: disk and Docker
+  figures, a table of what can go and why, and checkboxes to pick what to
+  delete; **Delete selected** still asks for approval. `host_disk_usage`
+  measures several folders in one call and reports the disk's free space, so
+  a scan takes a few calls instead of dozens.
+
 ## 1.26.0 - 2026-12-15
 
 ### Added

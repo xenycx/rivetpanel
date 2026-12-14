@@ -24,6 +24,7 @@ import (
 
 // Limits.
 const (
+	maxItemsCount  = 10000
 	MaxListEntries = 5000
 	MaxReadBytes   = 1 << 20 // the text viewer and editor
 	MaxWriteBytes  = 1 << 20
@@ -78,7 +79,12 @@ type Entry struct {
 	Mode      string `json:"mode"`
 	Target    string `json:"target,omitempty"` // a symbolic link's target
 	Protected bool   `json:"protected,omitempty"`
-	Skipped   bool   `json:"skipped,omitempty"` // not scanned (system pseudo-folder)
+	// Items is how many entries a folder (or a link to one) holds, up to
+	// maxItemsCount; -1 when it cannot be read.
+	Items int `json:"items"`
+	// LinkDir marks a symbolic link that points to a folder.
+	LinkDir bool `json:"link_dir,omitempty"`
+	Skipped bool `json:"skipped,omitempty"` // not scanned (system pseudo-folder)
 }
 
 // Clean validates a host path and returns it cleaned ("/var/log").
@@ -179,13 +185,20 @@ func (f *FS) List(p string) ([]Entry, bool, error) {
 		e := entryOf(n, cp, info)
 		if e.Type == "symlink" {
 			e.Target, _ = f.root.Readlink(rel(cp))
+			if ti, err := f.root.Stat(rel(cp)); err == nil && ti.IsDir() {
+				e.LinkDir = true
+			}
+		}
+		if e.Type == "dir" || e.LinkDir {
+			e.Items = f.count(cp)
 		}
 		e.Protected = systemProtected(cp)
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if (out[i].Type == "dir") != (out[j].Type == "dir") {
-			return out[i].Type == "dir"
+		di, dj := out[i].Type == "dir" || out[i].LinkDir, out[j].Type == "dir" || out[j].LinkDir
+		if di != dj {
+			return di
 		}
 		return out[i].Name < out[j].Name
 	})
@@ -552,4 +565,31 @@ func (f *FS) SizeOf(ctx context.Context, p string) (Entry, string, error) {
 		why = err.Error()
 	}
 	return e, why, nil
+}
+
+// count is how many entries a folder holds (capped), or -1.
+func (f *FS) count(p string) int {
+	d, err := f.root.Open(rel(p))
+	if err != nil {
+		return -1
+	}
+	defer d.Close()
+	names, err := d.Readdirnames(maxItemsCount)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return -1
+	}
+	return len(names)
+}
+
+// Disk reports the size and free space of the file system holding p.
+func (f *FS) Disk(p string) (total, free uint64, err error) {
+	p, err = Clean(p)
+	if err != nil {
+		return 0, 0, err
+	}
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path.Join(f.dir, rel(p)), &st); err != nil {
+		return 0, 0, err
+	}
+	return st.Blocks * uint64(st.Bsize), st.Bavail * uint64(st.Bsize), nil
 }
