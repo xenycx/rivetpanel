@@ -23,6 +23,26 @@ items state exactly what remains.
   build or running web app) instead of reading as static-only; the isolation
   guide states the real mounts, ports, shell use, image sources and the
   shared apps network.
+- [x] Docker image cleanup (1.26.0; no migration; `internal/runner/images.go`).
+  Enforced by the application through the Docker API, never forced: a
+  deleted or re-imaged container app releases its image repository; a sweep
+  (1 minute after a delete or pull, 5 minutes after start, every 6 hours)
+  removes untagged images older than an hour, unused catalog runtime/build
+  and add-on images, and released repositories' unused tags; images any
+  container uses or any remaining app (stopped ones included) needs stay.
+  Old panel images beyond the current and previous version are removed at
+  start (`docker.PruneOwnImages`). Released repositories are kept in memory
+  only, so a restart between a delete and its sweep leaves that tag behind.
+  Remote nodes run the same sweep in `rivet-agent`.
+- [x] Administrators' host file manager and AI disk-space tools (1.26.0;
+  permission `host.files`; `internal/hostfiles`). Off unless the host's `/`
+  is mounted and `RIVET_HOST_ROOT` is set; local host only. Protection of
+  system paths, Docker data, running containers' bind mounts, Compose
+  project folders, the panel's own mounts and symlinked paths is enforced
+  by the application (os.Root plus path checks); the mount itself is
+  read-write, so the container runtime does not enforce it. AI deletions
+  and cleanups always wait for approval (Autopilot included) and the panel
+  API tool refuses those routes.
 - [x] Preview module catalog with `off`, `preview` and `stable` states,
   `RIVET_MODULES` overrides and authenticated `GET /api/v1/modules` discovery
   (each module also reports its built-in `default`). Administration → Modules

@@ -22,6 +22,81 @@ authoritative current version.
   approval: candidates to evaluate are other Georgian gateways (such as
   Flitt, Payze and Keepz) and international ones (Stripe, Paddle or Lemon
   Squeezy, PayPal), with bank transfer kept as the fallback.
+- **Easy deploy of a private app with a web address** (found deploying
+  Budgetting to budget.xenyc.ge, 2026-12-13). Today a server app on a custom
+  domain needs either a GitHub repo (`/sites/from-repo`) or a *public*
+  container image (Compose stack + `POST /bots/:id/web-addresses`). What
+  doesn't work, and should:
+  - **Private registry images:** there is no registry login, so a stack using
+    a private `ghcr.io` image fails with "the image could not be pulled".
+    Add per-workspace registry credentials (ghcr.io via the linked GitHub
+    account first, then Docker Hub and any `user + token`).
+  - **Uploaded apps can't get a web address:** a `go`/`rust` bot deployed by
+    zip upload is refused by `web-addresses` ("only container apps get a web
+    address this way"). Allow web addresses (port, health path, max body,
+    custom domain) on any bot.
+  - **Push an image straight to the panel:** a `docker save`/OCI tarball
+    upload, or a built-in registry endpoint (`docker push
+    panel.xenyc.ge/<app>`), so nothing has to be public or on GitHub.
+  - **Go apps with a frontend build:** the Go preset can't run `npm run
+    build` before `go build` (an embedded SPA in `web/dist`). Allow a
+    Dockerfile build from the repo, or Node in the Go build image.
+  - **API rough edges met on the way:** `POST /sites` ignores everything but
+    `name`/`slug` and can't make an app site; `PATCH /sites/:id` refuses
+    `mode: app`; `POST /bots/:id/site` makes a Discord-style "page" site;
+    `PATCH /bots/:id` refuses `image_ref` and `entrypoint` for containers; a
+    stack volume shared by two services is copied per service, so services
+    can't share a secrets file. Errors say only "invalid JSON body" for
+    unknown fields; name the field instead.
+  - Goal: one screen and one API call — "deploy this image or binary, at
+    this domain, with Postgres" — without making anything public.
+
+## 1.26.0 - 2026-12-15
+
+### Added
+
+- **Host files** (Administration → Host files): administrators with the new
+  **Host files and disk space** permission (`host.files`) can browse every
+  file on the panel's host, measure folder sizes, find the largest files,
+  view and edit text files, download, create folders, rename and delete.
+  It is off until the host's `/` is mounted into the panel (compose volume
+  `/:/hostfs` with `RIVET_HOST_ROOT=/hostfs`), and covers the panel's own
+  host only.
+- **Free up space with AI**: the AI assistant gets disk-space tools
+  (`host_disk_usage`, `host_largest_files`, `docker_disk_usage`,
+  `docker_cleanup`, `host_delete`). It sees paths and sizes, never file
+  contents, and asks before every deletion or cleanup, Autopilot included.
+- **Docker disk** tab under Administration → Host: images, containers,
+  volumes and build cache with what removing unused ones would free, and a
+  **Remove unused images** button.
+
+### Fixed
+
+- Deleting an app now removes its Docker image (and other unused tags of the
+  same repository, such as older date-stamped builds) when no other app or
+  container uses it. Before, images of apps that ran their own image stayed
+  on disk forever.
+- Pulling a container app's image again, or moving it to another image, no
+  longer leaves the previous image behind.
+- Runtime, build and add-on images no app uses (such as `golang:…-alpine`
+  after a build) and untagged images older than an hour are removed every 6
+  hours; panel images older than the current and the previous version are
+  removed 5 minutes after the panel starts. Images any container uses are
+  never removed, and nothing is removed by force. `RIVET_IMAGE_CLEANUP=0`
+  (or `rivet-agent -image-cleanup=false` on a node) turns this off.
+
+### Security
+
+- Host file changes are refused for `/` and top-level folders, system
+  locations (`/etc`, `/usr`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`, …),
+  Docker's and containerd's data, anything in or holding a folder a running
+  container has mounted, running Compose project folders, the panel's
+  database, keys and workspaces, and any path through a symbolic link. When
+  the panel cannot tell which folders containers use (or cannot identify its
+  own container), it changes nothing. The AI's panel API tool
+  cannot reach the host file or Docker cleanup routes, and every change is
+  in the audit log. The `/:/hostfs` mount gives the panel a read-write view
+  of the whole host; grant `host.files` only to host administrators.
 
 ## 1.25.0 - 2026-12-09
 

@@ -9,14 +9,17 @@
 	import HostBots from '$lib/components/HostBots.svelte';
 	import HostCapacity from '$lib/components/HostCapacity.svelte';
 	import PanelLogs from '$lib/components/PanelLogs.svelte';
+	import DockerDisk from '$lib/components/DockerDisk.svelte';
+	import { session } from '$lib/session.svelte';
 	import Icon, { type IconName } from '$lib/components/ui/Icon.svelte';
 
-	const tabs: { id: string; label: string; icon: IconName }[] = [
+	const tabs: { id: string; label: string; icon: IconName }[] = $derived([
 		{ id: 'resources', label: 'Resources', icon: 'chart' },
 		{ id: 'bots', label: 'Apps', icon: 'box' },
 		{ id: 'capacity', label: 'Capacity', icon: 'sliders' },
+		...(session.features.docker_admin ? [{ id: 'disk', label: 'Docker disk', icon: 'archive' as IconName }] : []),
 		{ id: 'logs', label: 'Panel logs', icon: 'terminal' }
-	];
+	]);
 	const asked = $derived(page.url.searchParams.get('tab') ?? 'resources');
 	const tab = $derived(tabs.some((t) => t.id === asked) ? asked : 'resources');
 	const go = (id: string) => goto(id === 'resources' ? '/admin/host' : `/admin/host?tab=${id}`, { keepFocus: true, noScroll: true });
@@ -57,5 +60,6 @@
 	{#if tab === 'resources'}<HostOverview {snap} goto={go} />
 	{:else if tab === 'bots'}<HostBots />
 	{:else if tab === 'capacity'}<HostCapacity />
+	{:else if tab === 'disk'}<DockerDisk />
 	{:else}<PanelLogs />{/if}
 </div>

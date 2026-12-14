@@ -136,6 +136,10 @@ var Vars = []VarSpec{
 		Description: "Apps that may start, stop or restart at the same time (1 to 16)."},
 	{Name: "RIVET_MAX_BUILDS", Group: GroupRunner, Kind: KindInt, Default: "1", Example: "1",
 		Description: "Build containers that may run at once (1 to 16). Each can use its runtime's build memory, 3 GiB for Rust."},
+	{Name: "RIVET_IMAGE_CLEANUP", Group: GroupRunner, Kind: KindBool, Default: "1", Boot: true,
+		Description: "Removes Docker images nothing needs any more: untagged images left by a new pull, runtime, build and add-on images no app uses, the image of a deleted app, and panel versions older than the previous one. 0 keeps every image."},
+	{Name: "RIVET_HOST_ROOT", Group: GroupRunner, Kind: KindText, Default: "", Example: "/hostfs", Boot: true,
+		Description: "Where the host's root file system is mounted in the panel (for example /hostfs with the compose volume /:/hostfs). Set, it turns on the administrators' host file manager and the disk-space assistant; empty keeps them off."},
 	{Name: "RIVET_BUILD_TIMEOUT", Group: GroupRunner, Kind: KindDuration, Default: "10m", Example: "10m",
 		Description: "How long one build may run before it is stopped (1 minute to 2 hours)."},
 

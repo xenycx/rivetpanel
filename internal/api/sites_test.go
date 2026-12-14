@@ -268,7 +268,7 @@ func TestBotSitePageAndEditableDraft(t *testing.T) {
 	}
 	// The page layout round-trips, renders, and rejects invalid documents.
 	layout := map[string]any{"page_layout": map[string]any{"palette": "aurora", "font": "serif", "groups": "stacked",
-		"links": []map[string]string{{"label": "Invite", "url": "https://discord.com/oauth2/authorize?client_id=1"}},
+		"links":   []map[string]string{{"label": "Invite", "url": "https://discord.com/oauth2/authorize?client_id=1"}},
 		"widgets": map[string]any{"gateway": map[string]any{"hidden": true}}}}
 	var saved struct {
 		Site struct {
@@ -898,7 +898,11 @@ func TestContainerWebAddress(t *testing.T) {
 	app.ID = created.ID
 	base := "/api/v1/bots/" + app.ID + "/web-addresses"
 
-	var web struct{ Sites []struct{ SiteID string `json:"site_id"` } }
+	var web struct {
+		Sites []struct {
+			SiteID string `json:"site_id"`
+		}
+	}
 	json.Unmarshal(c.mustStatus(200, "GET", base, nil), &web)
 	if len(web.Sites) != 0 {
 		t.Fatalf("new container has addresses: %+v", web.Sites)

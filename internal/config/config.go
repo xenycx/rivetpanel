@@ -65,7 +65,13 @@ type Config struct {
 	AllowRootUser                       bool // permit uid/gid 0 (only sensible with a rootless daemon)
 	// AllowSharedUID lets a production panel that cannot chown run bot
 	// containers as its own uid:gid (RIVET_ALLOW_SHARED_UID=1).
-	AllowSharedUID   bool
+	AllowSharedUID bool
+	// ImageCleanup removes images nothing needs (RIVET_IMAGE_CLEANUP, on
+	// unless 0).
+	ImageCleanup bool
+	// HostRoot is where the host's root file system is mounted for the
+	// administrators' host file manager ("" turns it off).
+	HostRoot         string
 	ContainerNetwork string // Docker network mode for bot and build containers
 	RunnerWorkers    int
 	MaxBuilds        int // concurrent build containers
@@ -322,6 +328,8 @@ func LoadLookup(look Lookup) (Config, error) {
 	c.AllowRootUser = getenv("RIVET_ALLOW_ROOT_CONTAINER_USER") == "1"
 	c.ExtensionsSafeMode = getenv("RIVET_EXTENSIONS_SAFE_MODE") == "1"
 	c.AllowSharedUID = getenv("RIVET_ALLOW_SHARED_UID") == "1"
+	c.ImageCleanup = strings.TrimSpace(getenv("RIVET_IMAGE_CLEANUP")) != "0"
+	c.HostRoot = strings.TrimSpace(getenv("RIVET_HOST_ROOT"))
 	if v := getenv("RIVET_RUNNER_WORKERS"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {

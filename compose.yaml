@@ -32,3 +32,8 @@ services:
       # fall back to Docker's statistics and per-app process lists.
       - /proc:/host/proc:ro
       - /sys/fs/cgroup:/host/cgroup:ro
+      # Optional: the administrators' host file manager and the AI disk-space
+      # tools see the whole host through this mount (with RIVET_HOST_ROOT=/hostfs).
+      # It is a read-write view of every file on the machine; leave it out
+      # unless administrators should manage the host from the browser.
+      # - /:/hostfs

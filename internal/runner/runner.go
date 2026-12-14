@@ -62,8 +62,11 @@ type Options struct {
 	ResyncInterval time.Duration
 	StopTimeout    time.Duration
 	BuildTimeout   time.Duration
-	BaseBackoff    time.Duration
-	MaxBackoff     time.Duration
+	// ImageCleanup removes images nothing needs any more: untagged ones,
+	// unused runtime/build/add-on images and those of deleted apps.
+	ImageCleanup bool
+	BaseBackoff  time.Duration
+	MaxBackoff   time.Duration
 	// BuildRetryBackoff is the first delay after a build that ran and
 	// failed; it doubles while the same failure repeats (bounded by
 	// MaxBackoff). A build failing the same way MaxBuildRepeats times in a
@@ -196,6 +199,12 @@ type Runner struct {
 	timers  map[string]*time.Timer
 	images  map[string]string // resolved immutable image references
 	pulls   map[string]bool   // container apps that pull their image again
+	// released are image repositories a deleted or re-imaged app left behind;
+	// appImages the image each container app last ran.
+	released  map[string]bool
+	appImages map[string]string
+	sweepKick chan struct{}
+	sweepMu   sync.Mutex
 	// blueprints caches parsed blueprint revisions ("id@rev").
 	blueprints map[string]blueprint.Spec
 	prov       *blueprint.Providers
@@ -244,6 +253,7 @@ func New(d Deps, o Options) (*Runner, error) {
 		cancels: map[string]context.CancelFunc{}, states: map[string]*botState{}, timers: map[string]*time.Timer{},
 		ready:      errors.New("docker connection not yet established"),
 		buildSlots: slots(o.MaxBuilds),
+		sweepKick:  make(chan struct{}, 1),
 	}, nil
 }
 
@@ -369,6 +379,12 @@ func (r *Runner) Run(ctx context.Context) error {
 			t.Stop()
 		}
 		r.mu.Unlock()
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r.imageLoop(ctx)
 	}()
 
 	wait := 2 * time.Second
@@ -630,8 +646,16 @@ func (r *Runner) Purge(ctx context.Context, botID string) error {
 	if loadErr == nil {
 		// The last service of a stack takes the stack's network with it.
 		r.removeStackNetwork(ctx, bot)
+		if bot.IsContainer() {
+			r.releaseImage(bot.ImageRef)
+		}
 	}
+	r.mu.Lock()
+	delete(r.appImages, botID)
+	r.mu.Unlock()
 	r.forget(botID)
+	// Its runtime, build and add-on images may now be unused.
+	r.kickImageSweep()
 	return nil
 }
 

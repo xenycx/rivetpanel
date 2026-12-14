@@ -47,6 +47,7 @@ const (
 	PermWorkspacesView   = "workspaces.view"
 	PermWorkspacesManage = "workspaces.manage"
 	PermSystemView       = "system.view"
+	PermHostFiles        = "host.files"
 	PermTicketsViewAll   = "tickets.view_all"
 	PermTicketsManage    = "tickets.manage"
 	PermKBManage         = "kb.manage"
@@ -97,6 +98,7 @@ var Permissions = []PermissionInfo{
 	{PermWorkspacesView, "administration", "View workspaces", "List every workspace and read its details."},
 	{PermWorkspacesManage, "administration", "Manage workspaces", "Rename and delete any workspace and manage its members from Administration → Workspaces. Limits stay with built-in administrators and node placement with node managers."},
 	{PermSystemView, "administration", "Host and diagnostics", "Host monitoring, panel logs and the diagnostics report."},
+	{PermHostFiles, "administration", "Host files and disk space", "Browse, read, edit and delete any file on the panel's host (when the host file system is mounted), run the Docker image cleanup and let the AI assistant delete what takes space after approval. System folders, Docker's data and folders running containers use stay protected."},
 	{PermTicketsViewAll, "administration", "View all tickets", "Read every support ticket, including internal staff notes."},
 	{PermTicketsManage, "administration", "Answer tickets", "Read and answer every support ticket, write internal notes, change status and priority, and assign tickets."},
 	{PermKBManage, "administration", "Knowledgebase", "Write, publish and delete help articles and categories, and choose whether the help center is public."},

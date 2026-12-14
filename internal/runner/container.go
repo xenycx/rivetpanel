@@ -339,5 +339,7 @@ func (r *Runner) refreshImage(ctx context.Context, bot domain.Bot, ref string) e
 	r.mu.Lock()
 	delete(r.images, ref)
 	r.mu.Unlock()
+	// The previous image is untagged now; sweep it once it is replaced.
+	r.kickImageSweep()
 	return nil
 }

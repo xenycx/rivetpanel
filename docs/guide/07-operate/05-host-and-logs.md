@@ -16,7 +16,7 @@ related: [operate/configuration, operate/diagnostics, observe/logs, teams/limits
 
 **Administration → Host** shows the machine that runs the apps, RivetPanel
 itself and what each app uses. It needs the `system.view` permission and has
-four tabs.
+five tabs (Docker disk only with a local Docker).
 
 ### Resources
 
@@ -115,6 +115,13 @@ are measured per refresh.
 
 The admission budgets, with each limit's current value and where it comes
 from. See [Limits and allowances](../06-teams/04-limits.md).
+
+### Docker disk
+
+Docker's disk use as `docker system df` reports it: images, containers,
+volumes and build cache, with what removing unused ones would free (an
+estimate), and a **Remove unused images** button for accounts with
+`host.files`. See [Host files and disk space](15-host-files-and-disk.md).
 
 ### Panel logs
 

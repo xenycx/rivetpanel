@@ -155,6 +155,7 @@ workspaces it belongs to:
 | `workspaces.view` | Every workspace, read only |
 | `workspaces.manage` | List, rename and delete any workspace, and manage its members, from **Administration → Workspaces**. Limits stay with built-in administrators and node pins with `nodes.manage` |
 | `system.view` | Host monitoring, panel logs, diagnostics |
+| `host.files` | Host file manager, Docker image cleanup and the AI disk-space tools; it can read every file on the host |
 | `tickets.view_all` | Read every support ticket, internal notes included |
 | `tickets.manage` | Answer every support ticket, internal notes, status, priority, assignment |
 | `kb.manage` | Write, publish and delete help articles and categories; turn the public help center on or off; preview drafts |

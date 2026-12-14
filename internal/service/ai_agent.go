@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -88,7 +89,7 @@ func agentTools() []operator.Tool {
 		toolSchema("show_ui", a2ui.ToolDescription, map[string]any{"messages": map[string]any{"type": "array", "minItems": 1, "maxItems": a2ui.MaxMessages, "items": map[string]any{"type": "object"}, "description": "A2UI v1.0 messages, applied in order"}}, "messages"),
 		toolSchema("client_action", "Change this person's own browser preferences or move their screen: theme (light, dark, system), accent colour (ember, ocean, teal, violet, orchid, rose, amber, lime, cyan, indigo, slate, clay), corner radius (none, subtle, default, round), or navigate to a panel page such as /bots/{id} or /settings.",
 			map[string]any{"action": map[string]any{"type": "string", "enum": []string{"set_theme", "set_accent", "set_radius", "navigate"}}, "value": str}, "action", "value"),
-	}, metricsTools()...)
+	}, append(metricsTools(), hostTools()...)...)
 }
 
 var agentToolNames = func() map[string]bool {
@@ -101,7 +102,8 @@ var agentToolNames = func() map[string]bool {
 
 // agentReadOnly agent tools never change anything.
 var agentReadOnly = map[string]bool{"panel_docs": true, "read_doc": true, "panel_info": true, "list_app_templates": true, "panel_routes": true, "wait_for_ready": true, "analyze_repo": true, "show_ui": true,
-	"metrics_query": true, "list_spikes": true, "explain_load": true, "top_processes": true, "cpu_by_app": true}
+	"metrics_query": true, "list_spikes": true, "explain_load": true, "top_processes": true, "cpu_by_app": true,
+	"host_disk_usage": true, "host_largest_files": true, "docker_disk_usage": true}
 
 // secretArgs lists the argument keys whose values are secrets the tool-call
 // record must not keep. The live run still passes them to the panel.
@@ -303,6 +305,9 @@ func (s *AIService) agentTool(ctx context.Context, actor domain.User, c domain.A
 	if metricsToolNames[call.Name] {
 		out, err := s.metricsTool(ctx, actor, c, a, call.Name)
 		return out, false, err
+	}
+	if hostToolNames[call.Name] {
+		return s.hostTool(ctx, actor, run, call, a)
 	}
 	red := s.redactor(ctx, c)
 	switch call.Name {
@@ -970,6 +975,15 @@ func (s *AIService) agentPanelAPI(ctx context.Context, actor domain.User, run *d
 	}
 	if u, err := url.Parse(p); err != nil || u.Scheme != "" || u.Host != "" {
 		return "", false, domain.Invalid("path must be a panel API path such as /bots")
+	}
+	if u, _ := url.Parse(p); u != nil {
+		// Routes match without regard to case.
+		clean := strings.TrimPrefix(strings.ToLower(path.Clean("/"+u.Path)), "/api/v1")
+		if strings.HasPrefix(clean, "/admin/host-files") || strings.HasPrefix(clean, "/admin/docker") {
+			// Host files go through the host tools: paths and sizes only,
+			// and every deletion asks the person, in Autopilot too.
+			return "", false, domain.Invalid("host files and Docker cleanup are not reachable through the panel API tool; use host_disk_usage, host_largest_files, host_delete and docker_cleanup")
+		}
 	}
 	var body []byte
 	if a.has("body") && method != "GET" && method != "DELETE" {

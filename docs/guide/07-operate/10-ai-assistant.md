@@ -188,7 +188,8 @@ card that shows what it will do; a rejection means it did not happen.
 **Autopilot** does the whole job without stopping to ask, on any bot, site or
 page, and needs nothing open. You chose it, so there is no extra confirmation
 step. A secure input card for a secret you have not given it still waits for
-you.
+you, and so does deleting host files or cleaning up Docker images (see
+[Host files and disk space](15-host-files-and-disk.md#free-up-space-with-the-ai-assistant)).
 
 At most one changing run per target, two active runs per person and four on
 the whole panel run at once. [enforced: panel]

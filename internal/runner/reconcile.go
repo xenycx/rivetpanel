@@ -549,6 +549,7 @@ func (r *Runner) create(ctx context.Context, bot domain.Bot, rt runtimes.Runtime
 		if err := r.refreshImage(ctx, bot, rt.ImageRef()); err != nil {
 			return fail("the image could not be pulled", err)
 		}
+		r.noteAppImage(bot.ID, rt.ImageRef())
 	}
 	// A game server that is about to install may still change its image
 	// (automatic Java selection): resolve it after the installation.

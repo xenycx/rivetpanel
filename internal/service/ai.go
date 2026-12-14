@@ -229,8 +229,11 @@ type AIService struct {
 	// refuses them.
 	RemoteDiagnostic NodeDiagnostics
 	Logs             LogTail // nil: the read_logs tool reports that logs are unavailable
-	Log              *slog.Logger
-	Now              func() time.Time
+	// Host powers the disk-space tools (host disk use, largest files,
+	// deletion with approval, Docker cleanup); nil hides them.
+	Host *HostAdminService
+	Log  *slog.Logger
+	Now  func() time.Time
 	// Limits overrides DefaultAIRunLimits when Rounds is set.
 	Limits AIRunLimits
 	// StreamGrace is how long a finished run's event stream stays available

@@ -80,6 +80,8 @@ Byte values are whole numbers of bytes; durations are Go durations such as
 | `RIVET_RUNNER_WORKERS` | `2` | Panel or file | Apps that may start, stop or restart at once (1 to 16) |
 | `RIVET_MAX_BUILDS` | `1` | Panel or file | Concurrent build containers (1 to 16); each can use its runtime's build memory, 3 GiB for Rust |
 | `RIVET_BUILD_TIMEOUT` | `10m` | Panel or file | Longest a build may run (1 minute to 2 hours) |
+| `RIVET_IMAGE_CLEANUP` | `1` | File only | Removes Docker images nothing needs; `0` keeps every image. See [Host files and disk space](15-host-files-and-disk.md#docker-image-cleanup) |
+| `RIVET_HOST_ROOT` | empty | File only | Where the host's `/` is mounted in the panel (such as `/hostfs`); set, it turns on **Administration → Host files** and the AI disk-space tools |
 
 ### Capacity and limits
 

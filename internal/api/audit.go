@@ -26,6 +26,11 @@ func param(n string) func(fiber.Ctx) string { return func(c fiber.Ctx) string { 
 func query(n string) func(fiber.Ctx) string { return func(c fiber.Ctx) string { return c.Query(n) } }
 
 var auditRoutes = map[string]auditRoute{
+	"POST /api/v1/admin/docker/cleanup":                       {"admin.docker_cleanup", nil},
+	"PUT /api/v1/admin/host-files/content":                    {"admin.host_file_write", query("path")},
+	"POST /api/v1/admin/host-files/mkdir":                     {"admin.host_file_mkdir", bodyField("path")},
+	"POST /api/v1/admin/host-files/rename":                    {"admin.host_file_rename", bodyField("from")},
+	"DELETE /api/v1/admin/host-files":                         {"admin.host_file_delete", query("path")},
 	"POST /api/v1/admin/extensions/upload":                    {"admin.extension_upload", nil},
 	"POST /api/v1/admin/extensions/:ext/activate":             {"admin.extension_activate", param("ext")},
 	"POST /api/v1/admin/extensions/:ext/enable":               {"admin.extension_enable", param("ext")},

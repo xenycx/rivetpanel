@@ -157,6 +157,7 @@ func serve(log *slog.Logger, args []string) error {
 	owner := fs.String("workspace-owner", env("RIVET_AGENT_WORKSPACE_OWNER", ""), "uid:gid that owns server files on the host (default: --user)")
 	network := fs.String("network", env("RIVET_AGENT_NETWORK", "bridge"), "Docker network for servers")
 	workers := fs.Int("workers", 2, "servers reconciled in parallel")
+	imageCleanup := fs.Bool("image-cleanup", true, "remove Docker images no server on this node needs any more")
 	allowShared := fs.Bool("allow-shared-uid", os.Getenv("RIVET_AGENT_ALLOW_SHARED_UID") == "1",
 		"when the agent is neither root nor holds CAP_CHOWN, run servers as the agent's own uid:gid (the uid that owns the node key) instead of refusing to start")
 	if err := fs.Parse(args); err != nil {
@@ -255,7 +256,7 @@ func serve(log *slog.Logger, args []string) error {
 		}
 		r, err := runner.New(runner.Deps{Store: agent.Remote, Docker: dk, Env: agent.Remote, Workspaces: agentnode.Workspaces{Manager: files}, Catalog: cat, Log: log,
 			Builds: agent.Remote}, runner.Options{NodeID: cfg.NodeID, InstallID: agent.Config.InstallID, User: *user, WorkspaceOwner: *owner,
-			Network: *network, Workers: *workers, AddonData: addonData})
+			Network: *network, Workers: *workers, AddonData: addonData, ImageCleanup: *imageCleanup})
 		if err != nil {
 			runErr <- err
 			return

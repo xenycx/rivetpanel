@@ -127,7 +127,7 @@ func TestImpersonationStartsInOneStepAndReturns(t *testing.T) {
 
 	// One request: the browser now acts as Bob and sees Bob's apps.
 	var started struct {
-		User         userDTO `json:"user"`
+		User         userDTO                `json:"user"`
 		Impersonator struct{ Email string } `json:"impersonator"`
 	}
 	json.Unmarshal(j.must(200, "POST", "/api/v1/admin/users/"+bobUser.ID+"/impersonate", nil), &started)

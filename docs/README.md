@@ -97,6 +97,7 @@ Install, configure, secure, back up and extend a RivetPanel installation.
 - [Diagnostics and footprint](guide/07-operate/12-diagnostics.md) (administrators): Check the installation's health from the browser or the shell, and know how much memory the panel itself uses.
 - [Legal pages](guide/07-operate/13-legal-pages.md) (administrators): Publish a Terms of Service, Privacy Policy and Refund Policy for your panel from built-in drafts, filled with your business details.
 - [Mailbox](guide/07-operate/14-mailbox.md) (administrators): Read the email sent to your support address and answer it from the panel, through the same Mailgun account the panel sends with.
+- [Host files and disk space](guide/07-operate/15-host-files-and-disk.md) (administrators): Unused Docker images are removed on their own, administrators can browse and delete host files, and the AI assistant finds what takes space and deletes only what you approve.
 
 ## Billing
 

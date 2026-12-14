@@ -29,6 +29,7 @@ const groups: { label: string; sections: Section[] }[] = [
 		sections: [
 			{ href: '/admin/analytics', label: 'Analytics', icon: 'chart', perms: ['analytics.view'] },
 			{ href: '/admin/host', label: 'Host', icon: 'server', perms: ['system.view'] },
+			{ href: '/admin/files', label: 'Host files', icon: 'folder', perms: ['host.files'], feature: 'host_files' },
 			{ href: '/admin/logs', label: 'Logs and retention', icon: 'archive', perms: ['settings.manage', 'system.view'] },
 			{ href: '/admin/status', label: 'Status page', icon: 'activity', perms: ['status.manage'] },
 			{ href: '/admin/diagnostics', label: 'Diagnostics', icon: 'shield', perms: ['system.view'] }

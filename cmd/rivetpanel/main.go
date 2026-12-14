@@ -68,9 +68,10 @@ import (
 	"github.com/xenycx/rivetpanel/internal/events"
 	"github.com/xenycx/rivetpanel/internal/filesystem"
 	"github.com/xenycx/rivetpanel/internal/github"
+	"github.com/xenycx/rivetpanel/internal/hostfiles"
 	"github.com/xenycx/rivetpanel/internal/hostmon"
-	"github.com/xenycx/rivetpanel/internal/logarchive"
 	"github.com/xenycx/rivetpanel/internal/live"
+	"github.com/xenycx/rivetpanel/internal/logarchive"
 	"github.com/xenycx/rivetpanel/internal/logbuf"
 	"github.com/xenycx/rivetpanel/internal/migrations"
 	"github.com/xenycx/rivetpanel/internal/noderoute"
@@ -612,6 +613,7 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 	var dk *docker.Adapter
 	botSvc.NodeCapacity = nodeCapacity(db.GetAgentState, func() *docker.Adapter { return dk })
 	var rn *runner.Runner
+	hostAdmin := &service.HostAdminService{}
 	var localAddons service.LocalAddonData // add-on data on this host, for node moves
 	// Deployment problems found at start (former installation, container
 	// paths, unencrypted public address) are logged and shown in Diagnostics.
@@ -653,11 +655,13 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 			return fmt.Errorf("add-on data: %w", err)
 		}
 		addonData := addons.DataRoot{Dir: addonRoot}
+		hostAdmin.KeepPanelVersions = 1
 		rn, err = runner.New(runner.Deps{Store: db, Docker: dk, Env: botSvc, Workspaces: wsm, Catalog: catalog, Log: log, Bus: bus, Builds: ops,
 			Providers: gameProviders},
 			runner.Options{NodeID: domain.LocalNodeID, InstallID: installID, User: cfg.ContainerUser, WorkspaceOwner: cfg.WorkspaceOwner, Network: cfg.ContainerNetwork,
 				Workers: cfg.RunnerWorkers, BuildTimeout: cfg.BuildTimeout, MaxBuilds: cfg.MaxBuilds, AddonData: addonData,
-				AppsNetwork: appsNetwork(cfg), CheckImage: containerPolicy.Check, MaxImageBytes: containerPolicy.MaxImageBytes})
+				AppsNetwork: appsNetwork(cfg), CheckImage: containerPolicy.Check, MaxImageBytes: containerPolicy.MaxImageBytes,
+				ImageCleanup: cfg.ImageCleanup})
 		if err != nil {
 			return fmt.Errorf("runner: %w", err)
 		}
@@ -693,6 +697,43 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 			User: cfg.ContainerUser, InstallID: installID, NodeID: domain.LocalNodeID, Timeout: 10 * time.Minute,
 			MemoryBytes: 768 << 20, NanoCPUs: 1e9, PidsLimit: 256, TmpfsBytes: 128 << 20}
 		addonQueries = &runner.AddonQuerier{Docker: dk, User: cfg.ContainerUser, InstallID: installID}
+		hostAdmin.Docker, hostAdmin.Sweeper = dk, rn
+		if cfg.ImageCleanup {
+			go func() {
+				// Once the panel settled after an update, drop panel images
+				// older than the previous version.
+				if !sleepCtx(ctx, 5*time.Minute) {
+					return
+				}
+				if removed, err := dk.PruneOwnImages(ctx, hostAdmin.KeepPanelVersions); err != nil && !errors.Is(err, docker.ErrSelfUnknown) {
+					log.Warn("remove old panel images", "err", err, "removed", removed)
+				} else if len(removed) > 0 {
+					log.Info("removed old panel images", "images", removed)
+				}
+			}()
+		}
+	}
+	if cfg.HostRoot != "" {
+		hf, err := hostfiles.Open(cfg.HostRoot)
+		if err != nil {
+			return fmt.Errorf("RIVET_HOST_ROOT: %w", err)
+		}
+		defer hf.Close()
+		abs := func(p string) string {
+			if a, err := filepath.Abs(p); err == nil {
+				return a
+			}
+			return p
+		}
+		state, dataRoot, keyDir := abs(filepath.Dir(cfg.DBPath)), abs(cfg.DataRoot), abs(cfg.KeyDir)
+		hf.Protect = []string{state, dataRoot, keyDir}
+		if dk != nil {
+			hf.Mounts = dk
+			// The same folders as the host sees them.
+			hf.Protect = append(hf.Protect, dk.HostPath(state), dk.HostPath(dataRoot), dk.HostPath(keyDir))
+		}
+		hostAdmin.Files = hf
+		log.Info("host file manager enabled", "host_root", cfg.HostRoot)
 	}
 
 	var consoleSvc *console.Service
@@ -835,7 +876,7 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 	if dk != nil {
 		monitor.Stats, monitor.Containers = dk, dk
 	}
-	aiSvc := &service.AIService{Store: db, Keys: keys, Bots: botSvc, Sites: sitesSvc, Files: wsm, Ops: ops, Audit: audit, Diagnostic: aiDiagnostic, Logs: aiLogs, Log: log}
+	aiSvc := &service.AIService{Store: db, Keys: keys, Bots: botSvc, Sites: sitesSvc, Files: wsm, Ops: ops, Audit: audit, Diagnostic: aiDiagnostic, Logs: aiLogs, Log: log, Host: hostAdmin}
 	agentBridge := api.NewAgentBridge()
 	aiSvc.Deploy, aiSvc.Containers, aiSvc.API, aiSvc.Version = deploySvc, containerSvc, agentBridge, version
 	aiSvc.Start(ctx)
@@ -1035,7 +1076,7 @@ func serve(log *slog.Logger, logs *logbuf.Buffer) error {
 		Catalog: catalog, SecureCookies: cfg.Production, ProxyHeader: cfg.ProxyHeader, MetricsToken: cfg.MetricsToken, Modules: cfg.Modules, Checks: checks, Nodes: db, Files: wsm, MaxUpload: cfg.MaxUploadBytes,
 		Console: consoleSvc, BaseCtx: ctx, RunnerReady: runnerReady, Ops: ops, Audit: audit, Schedules: scheduler,
 		MFA: mfaSvc, Tokens: &service.TokenService{Store: db, Bots: botSvc}, Clients: &service.APIClientService{Store: db, Bots: botSvc}, Passkeys: &service.PasskeyService{Store: db, Auth: authSvc, MFA: mfaSvc, PublicURL: oauthSvc.CurrentPublicURL}, OIDC: &service.OIDCService{Store: db, Auth: authSvc, Keys: keys, PublicURL: oauthSvc.CurrentPublicURL, States: oauthSvc.States, Log: log}, Enrollment: enrollmentSvc, AgentControl: agentControl, GameAddress: gameAddress, Games: gameSvc, Containers: containerSvc, Router: router, Health: health,
-		Settings: settingsSvc, Notifications: notices, Tickets: tickets, Billing: billingSvc, Legal: &service.LegalService{Store: db, PublicURL: oauthSvc.CurrentPublicURL}, Mailbox: &service.MailboxService{Store: db, Keys: keys, Mail: mailSvc, Notices: notices, PublicURL: oauthSvc.CurrentPublicURL, Log: log}, KB: kbSvc, Status: statusSvc, Usage: usageSvc, Mail: mailSvc, Resets: resetSvc, Verify: verifySvc, MailPrefs: db, Sites: sitesSvc, AI: aiSvc, Extensions: extSvc, Env: envSvc, Host: monitor, Metrics: metricsSvc, Logs: logs, LogArchive: logArchive, SetupCodeFile: setupCodeFile, OnSetupDone: func() { _ = os.Remove(setupCodeFile) }})
+		Settings: settingsSvc, Notifications: notices, Tickets: tickets, Billing: billingSvc, Legal: &service.LegalService{Store: db, PublicURL: oauthSvc.CurrentPublicURL}, Mailbox: &service.MailboxService{Store: db, Keys: keys, Mail: mailSvc, Notices: notices, PublicURL: oauthSvc.CurrentPublicURL, Log: log}, KB: kbSvc, Status: statusSvc, Usage: usageSvc, Mail: mailSvc, Resets: resetSvc, Verify: verifySvc, MailPrefs: db, Sites: sitesSvc, AI: aiSvc, Extensions: extSvc, Env: envSvc, Host: monitor, HostAdmin: hostAdmin, Metrics: metricsSvc, Logs: logs, LogArchive: logArchive, SetupCodeFile: setupCodeFile, OnSetupDone: func() { _ = os.Remove(setupCodeFile) }})
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return err
@@ -1295,4 +1336,16 @@ func appsNetwork(cfg config.Config) string {
 		return ""
 	}
 	return cfg.AppsNetwork
+}
+
+// sleepCtx waits d, or reports false when ctx ends first.
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
 }
